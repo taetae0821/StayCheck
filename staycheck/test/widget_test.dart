@@ -7,7 +7,8 @@ void main() {
   testWidgets('앱이 홈 화면으로 시작한다', (tester) async {
     await tester.pumpWidget(StayCheckApp(state: AppState()));
     await tester.pumpAndSettle();
-    expect(find.textContaining('홈'), findsWidgets);
+    expect(find.text('StayCheck'), findsOneWidget);
+    expect(find.text('오늘의 추천 숙소'), findsOneWidget);
   });
 
   test('만 나이 계산', () {

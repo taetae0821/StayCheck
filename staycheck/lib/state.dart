@@ -119,8 +119,33 @@ class AppState extends ChangeNotifier {
     filterOpen = false;
 
     inquiries = [
-      Inquiry(id: 2, mine: false, stay: 'a', n: 'A펜션', room: '복층 스위트', text: '안녕하세요, A펜션 담당자님. 11월 25일 고등학생 4명이 보호자 없이 1박 숙박이 가능한지 문의드립니다. 취소·환불 규정도 알려 주세요.', ai: true, edited: false, answered: false, reply: '', d: '11.18'),
-      Inquiry(id: 1, mine: false, stay: 'a', n: 'A펜션', room: '별채 온돌룸', text: '안녕하세요. 고등학생 3명 보호자 없이 숙박 가능한가요?', ai: false, edited: false, answered: true, reply: '보호자 동의서와 신분증 사본을 제출하시면 가능해요.', d: '11.17'),
+      Inquiry(
+        id: 2,
+        mine: false,
+        stay: 'a',
+        n: 'A펜션',
+        room: '복층 스위트',
+        text:
+            '안녕하세요, A펜션 담당자님. 11월 25일 고등학생 4명이 보호자 없이 1박 숙박이 가능한지 문의드립니다. 취소·환불 규정도 알려 주세요.',
+        ai: true,
+        edited: false,
+        answered: false,
+        reply: '',
+        d: '11.18',
+      ),
+      Inquiry(
+        id: 1,
+        mine: false,
+        stay: 'a',
+        n: 'A펜션',
+        room: '별채 온돌룸',
+        text: '안녕하세요. 고등학생 3명 보호자 없이 숙박 가능한가요?',
+        ai: false,
+        edited: false,
+        answered: true,
+        reply: '보호자 동의서와 신분증 사본을 제출하시면 가능해요.',
+        d: '11.17',
+      ),
     ];
     qs = [true, true, false];
     gen = false;
@@ -197,8 +222,7 @@ class AppState extends ChangeNotifier {
   /// 선택한 객실 기준 1박 요금.
   String get price => room.p;
 
-  bool get canBook =>
-      (stay.v == V.ok || stay.v == V.co) && ppl <= room.m;
+  bool get canBook => (stay.v == V.ok || stay.v == V.co) && ppl <= room.m;
 
   List<Stay> get filtered => stays.where((s) => filter.contains(s.v)).toList();
 
@@ -224,7 +248,7 @@ class AppState extends ChangeNotifier {
 
 class AppScope extends InheritedNotifier<AppState> {
   const AppScope({super.key, required AppState state, required super.child})
-      : super(notifier: state);
+    : super(notifier: state);
 
   static AppState of(BuildContext c) =>
       c.dependOnInheritedWidgetOfExactType<AppScope>()!.notifier!;

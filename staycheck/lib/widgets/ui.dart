@@ -38,29 +38,33 @@ class AppPage extends StatelessWidget {
             stops: const [0, .28, .62],
           ),
         ),
-        child: Column(children: [
-          ?band,
-          Expanded(
-            child: SafeArea(
-              top: band == null,
-              bottom: false,
-              child: Column(children: [
-                ?top,
-                ?header,
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: padding,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: children,
+        child: Column(
+          children: [
+            ?band,
+            Expanded(
+              child: SafeArea(
+                top: band == null,
+                bottom: false,
+                child: Column(
+                  children: [
+                    ?top,
+                    ?header,
+                    Expanded(
+                      child: SingleChildScrollView(
+                        padding: padding,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: children,
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
-              ]),
+              ),
             ),
-          ),
-          ?bottom,
-        ]),
+            ?bottom,
+          ],
+        ),
       ),
     );
   }
@@ -74,24 +78,28 @@ class TopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        constraints: const BoxConstraints(minHeight: 52),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-        child: Row(children: [
-          if (back != null) ...[
-            SquareBtn(
-              label: '뒤로',
-              onTap: () => goBack(context, back!),
-              child: const Text('‹', style: TextStyle(fontSize: 22, height: 1)),
-            ),
-            const SizedBox(width: 10),
-          ],
-          Expanded(
-            child: Text(title,
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+    constraints: const BoxConstraints(minHeight: 52),
+    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+    child: Row(
+      children: [
+        if (back != null) ...[
+          SquareBtn(
+            label: '뒤로',
+            onTap: () => goBack(context, back!),
+            child: const Text('‹', style: TextStyle(fontSize: 22, height: 1)),
           ),
-          ?trailing,
-        ]),
-      );
+          const SizedBox(width: 10),
+        ],
+        Expanded(
+          child: Text(
+            title,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+          ),
+        ),
+        ?trailing,
+      ],
+    ),
+  );
 }
 
 class SquareBtn extends StatelessWidget {
@@ -99,12 +107,13 @@ class SquareBtn extends StatelessWidget {
   final VoidCallback onTap;
   final Widget child;
   final double size;
-  const SquareBtn(
-      {super.key,
-      required this.label,
-      required this.onTap,
-      required this.child,
-      this.size = 40});
+  const SquareBtn({
+    super.key,
+    required this.label,
+    required this.onTap,
+    required this.child,
+    this.size = 40,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -115,16 +124,21 @@ class SquareBtn extends StatelessWidget {
       child: Material(
         color: p.card,
         shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: BorderSide(color: p.bd)),
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: p.bd),
+        ),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
           onTap: onTap,
           child: SizedBox.square(
-              dimension: size,
-              child: Center(
-                  child: DefaultTextStyle.merge(
-                      style: TextStyle(color: p.tx), child: child))),
+            dimension: size,
+            child: Center(
+              child: DefaultTextStyle.merge(
+                style: TextStyle(color: p.tx),
+                child: child,
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -137,11 +151,13 @@ class Btn extends StatelessWidget {
   final VoidCallback? onTap;
   final bool secondary;
   final EdgeInsets margin;
-  const Btn(this.label,
-      {super.key,
-      this.onTap,
-      this.secondary = false,
-      this.margin = const EdgeInsets.symmetric(vertical: 8)});
+  const Btn(
+    this.label, {
+    super.key,
+    this.onTap,
+    this.secondary = false,
+    this.margin = const EdgeInsets.symmetric(vertical: 8),
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -155,8 +171,9 @@ class Btn extends StatelessWidget {
       child: Material(
         color: bg,
         shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-            side: BorderSide(color: bd)),
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: bd),
+        ),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
           onTap: onTap,
@@ -164,11 +181,19 @@ class Btn extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 52),
             child: Center(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                child: Text(label,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                        color: fg, fontWeight: FontWeight.w800, fontSize: 15)),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: fg,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                  ),
+                ),
               ),
             ),
           ),
@@ -182,15 +207,22 @@ class Btn extends StatelessWidget {
 class TwoBtns extends StatelessWidget {
   final Btn left, right;
   final int leftFlex, rightFlex;
-  const TwoBtns(this.left, this.right,
-      {super.key, this.leftFlex = 1, this.rightFlex = 2});
+  const TwoBtns(
+    this.left,
+    this.right, {
+    super.key,
+    this.leftFlex = 1,
+    this.rightFlex = 2,
+  });
 
   @override
-  Widget build(BuildContext context) => Row(children: [
-        Expanded(flex: leftFlex, child: left),
-        const SizedBox(width: 8),
-        Expanded(flex: rightFlex, child: right),
-      ]);
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(flex: leftFlex, child: left),
+      const SizedBox(width: 8),
+      Expanded(flex: rightFlex, child: right),
+    ],
+  );
 }
 
 /// 하단 고정 버튼 영역 (.fix)
@@ -203,7 +235,9 @@ class FixBar extends StatelessWidget {
     final p = context.pal;
     return Container(
       decoration: BoxDecoration(
-          color: p.card, border: Border(top: BorderSide(color: p.bd))),
+        color: p.card,
+        border: Border(top: BorderSide(color: p.bd)),
+      ),
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
       child: SafeArea(top: false, child: Row(children: children)),
     );
@@ -218,14 +252,16 @@ class Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
-        decoration: BoxDecoration(
-            color: color.withValues(alpha: .14),
-            borderRadius: BorderRadius.circular(999)),
-        child: Text(text,
-            style: TextStyle(
-                color: color, fontSize: 12, fontWeight: FontWeight.w700)),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: .14),
+      borderRadius: BorderRadius.circular(999),
+    ),
+    child: Text(
+      text,
+      style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700),
+    ),
+  );
 }
 
 class VPill extends StatelessWidget {
@@ -263,10 +299,12 @@ class CardBox extends StatelessWidget {
       child: Material(
         color: p.card,
         shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(radius),
-            side: BorderSide(
-                color: borderColor ?? p.bd,
-                width: borderColor == null ? 1 : 2)),
+          borderRadius: BorderRadius.circular(radius),
+          side: BorderSide(
+            color: borderColor ?? p.bd,
+            width: borderColor == null ? 1 : 2,
+          ),
+        ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
@@ -284,7 +322,7 @@ class InfoBox extends StatelessWidget {
   const InfoBox({super.key, required this.child, this.color});
 
   InfoBox.text(String t, {Key? key, Color? color})
-      : this(key: key, child: Text(t), color: color);
+    : this(key: key, child: Text(t), color: color);
 
   @override
   Widget build(BuildContext context) {
@@ -293,10 +331,13 @@ class InfoBox extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: 12),
       padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
       decoration: BoxDecoration(
-          color: c.withValues(alpha: .12),
-          borderRadius: BorderRadius.circular(12)),
+        color: c.withValues(alpha: .12),
+        borderRadius: BorderRadius.circular(12),
+      ),
       child: DefaultTextStyle.merge(
-          style: TextStyle(color: c, fontSize: 13, height: 1.55), child: child),
+        style: TextStyle(color: c, fontSize: 13, height: 1.55),
+        child: child,
+      ),
     );
   }
 }
@@ -310,23 +351,34 @@ class DarkNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        margin: const EdgeInsets.symmetric(vertical: 12),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-            color: deep, borderRadius: BorderRadius.circular(16)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title,
-              style: TextStyle(
-                  color: big ? Colors.white : context.pal.ac,
-                  fontWeight: FontWeight.w700,
-                  fontSize: big ? 15 : 13)),
-          const SizedBox(height: 4),
-          Text(body,
-              style: TextStyle(
-                  color: Colors.white.withValues(alpha: big ? .85 : 1),
-                  fontSize: 13)),
-        ]),
-      );
+    margin: const EdgeInsets.symmetric(vertical: 12),
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: deep,
+      borderRadius: BorderRadius.circular(16),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: TextStyle(
+            color: big ? Colors.white : context.pal.ac,
+            fontWeight: FontWeight.w700,
+            fontSize: big ? 15 : 13,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          body,
+          style: TextStyle(
+            color: Colors.white.withValues(alpha: big ? .85 : 1),
+            fontSize: 13,
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 class H1 extends StatelessWidget {
@@ -335,28 +387,36 @@ class H1 extends StatelessWidget {
   const H1(this.text, {super.key, this.align});
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Text(text,
-            textAlign: align,
-            style: const TextStyle(
-                fontSize: 26,
-                height: 1.25,
-                fontWeight: FontWeight.w900,
-                letterSpacing: -.9)),
-      );
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(
+      text,
+      textAlign: align,
+      style: const TextStyle(
+        fontSize: 26,
+        height: 1.25,
+        fontWeight: FontWeight.w900,
+        letterSpacing: -.9,
+      ),
+    ),
+  );
 }
 
 class H2 extends StatelessWidget {
   final String text;
   final EdgeInsets margin;
-  const H2(this.text,
-      {super.key, this.margin = const EdgeInsets.only(top: 20, bottom: 10)});
+  const H2(
+    this.text, {
+    super.key,
+    this.margin = const EdgeInsets.only(top: 20, bottom: 10),
+  });
   @override
   Widget build(BuildContext context) => Padding(
-        padding: margin,
-        child: Text(text,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-      );
+    padding: margin,
+    child: Text(
+      text,
+      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+    ),
+  );
 }
 
 class Muted extends StatelessWidget {
@@ -365,9 +425,11 @@ class Muted extends StatelessWidget {
   final double size;
   const Muted(this.text, {super.key, this.align, this.size = 13});
   @override
-  Widget build(BuildContext context) => Text(text,
-      textAlign: align,
-      style: TextStyle(color: context.pal.mu, fontSize: size, height: 1.55));
+  Widget build(BuildContext context) => Text(
+    text,
+    textAlign: align,
+    style: TextStyle(color: context.pal.mu, fontSize: size, height: 1.55),
+  );
 }
 
 /// 목업 rows(): 2열 표
@@ -379,23 +441,31 @@ class KVTable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    return Column(children: [
-      for (final (k, v) in rows)
-        Container(
-          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
-          decoration:
-              BoxDecoration(border: Border(bottom: BorderSide(color: p.bd))),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(
-                width: keyWidth,
-                child: Text(k, style: TextStyle(color: p.mu, fontSize: 13))),
-            Expanded(
-                child: v is Widget
-                    ? v
-                    : Text('$v', style: const TextStyle(fontSize: 13))),
-          ]),
-        ),
-    ]);
+    return Column(
+      children: [
+        for (final (k, v) in rows)
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: p.bd)),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: keyWidth,
+                  child: Text(k, style: TextStyle(color: p.mu, fontSize: 13)),
+                ),
+                Expanded(
+                  child: v is Widget
+                      ? v
+                      : Text('$v', style: const TextStyle(fontSize: 13)),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
   }
 }
 
@@ -405,8 +475,13 @@ class ChoiceChipX extends StatelessWidget {
   final bool on;
   final VoidCallback? onTap;
   final bool round;
-  const ChoiceChipX(this.label,
-      {super.key, this.on = false, this.onTap, this.round = false});
+  const ChoiceChipX(
+    this.label, {
+    super.key,
+    this.on = false,
+    this.onTap,
+    this.round = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -415,7 +490,9 @@ class ChoiceChipX extends StatelessWidget {
     return Material(
       color: on ? p.pr : (round ? p.card : p.bg),
       shape: RoundedRectangleBorder(
-          borderRadius: r, side: BorderSide(color: on ? p.pr : p.bd)),
+        borderRadius: r,
+        side: BorderSide(color: on ? p.pr : p.bd),
+      ),
       child: InkWell(
         borderRadius: r,
         onTap: onTap,
@@ -423,11 +500,14 @@ class ChoiceChipX extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 40),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            child: Text(label,
-                style: TextStyle(
-                    fontSize: 13,
-                    color: on ? p.onpr : p.tx,
-                    fontWeight: on ? FontWeight.w700 : FontWeight.w500)),
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                color: on ? p.onpr : p.tx,
+                fontWeight: on ? FontWeight.w700 : FontWeight.w500,
+              ),
+            ),
           ),
         ),
       ),
@@ -440,17 +520,22 @@ class ChoiceGroup extends StatelessWidget {
   final List<String> options;
   final bool Function(String) isOn;
   final void Function(String) onTap;
-  const ChoiceGroup(
-      {super.key,
-      required this.options,
-      required this.isOn,
-      required this.onTap});
+  const ChoiceGroup({
+    super.key,
+    required this.options,
+    required this.isOn,
+    required this.onTap,
+  });
 
   @override
-  Widget build(BuildContext context) => Wrap(spacing: 6, runSpacing: 6, children: [
-        for (final o in options)
-          ChoiceChipX(o, on: isOn(o), onTap: () => onTap(o)),
-      ]);
+  Widget build(BuildContext context) => Wrap(
+    spacing: 6,
+    runSpacing: 6,
+    children: [
+      for (final o in options)
+        ChoiceChipX(o, on: isOn(o), onTap: () => onTap(o)),
+    ],
+  );
 }
 
 /// 라벨 + 내용 (.f)
@@ -462,19 +547,25 @@ class Field extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: EdgeInsets.only(top: first ? 0 : 12, bottom: 12),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: 4),
-            child: Text(label,
-                style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: context.pal.mu)),
+    padding: EdgeInsets.only(top: first ? 0 : 12, bottom: 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: context.pal.mu,
+            ),
           ),
-          child,
-        ]),
-      );
+        ),
+        child,
+      ],
+    ),
+  );
 }
 
 /// 컨트롤러를 유지하는 입력창 (목업 fi()).
@@ -519,23 +610,26 @@ class _TextInState extends State<TextIn> {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: TextField(
-          controller: c,
-          onChanged: widget.onChanged,
-          keyboardType: widget.minLines > 1 ? TextInputType.multiline : widget.keyboard,
-          obscureText: widget.obscure,
-          minLines: widget.minLines,
-          maxLines: widget.minLines > 1 ? null : 1,
-          maxLength: widget.maxLength,
-          style: TextStyle(color: context.pal.tx, fontSize: 15),
-          decoration: InputDecoration(
-              hintText: widget.hint,
-              labelText: null,
-              counterText: '',
-              semanticCounterText: widget.semanticLabel),
-        ),
-      );
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: TextField(
+      controller: c,
+      onChanged: widget.onChanged,
+      keyboardType: widget.minLines > 1
+          ? TextInputType.multiline
+          : widget.keyboard,
+      obscureText: widget.obscure,
+      minLines: widget.minLines,
+      maxLines: widget.minLines > 1 ? null : 1,
+      maxLength: widget.maxLength,
+      style: TextStyle(color: context.pal.tx, fontSize: 15),
+      decoration: InputDecoration(
+        hintText: widget.hint,
+        labelText: null,
+        counterText: '',
+        semanticCounterText: widget.semanticLabel,
+      ),
+    ),
+  );
 }
 
 /// 체크박스 줄 (.ck), boxed=true면 .qk 카드형
@@ -544,11 +638,13 @@ class CheckLine extends StatelessWidget {
   final bool value;
   final ValueChanged<bool> onChanged;
   final bool boxed;
-  const CheckLine(this.label,
-      {super.key,
-      required this.value,
-      required this.onChanged,
-      this.boxed = false});
+  const CheckLine(
+    this.label, {
+    super.key,
+    required this.value,
+    required this.onChanged,
+    this.boxed = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -557,29 +653,40 @@ class CheckLine extends StatelessWidget {
       borderRadius: BorderRadius.circular(14),
       onTap: () => onChanged(!value),
       child: Padding(
-        padding: EdgeInsets.all(boxed ? 14 : 0).copyWith(
-            top: boxed ? 14 : 6, bottom: boxed ? 14 : 6),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox.square(
-            dimension: 22,
-            child: Checkbox(
+        padding: EdgeInsets.all(
+          boxed ? 14 : 0,
+        ).copyWith(top: boxed ? 14 : 6, bottom: boxed ? 14 : 6),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox.square(
+              dimension: 22,
+              child: Checkbox(
                 value: value,
                 onChanged: (v) => onChanged(v ?? false),
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                visualDensity: VisualDensity.compact),
-          ),
-          const SizedBox(width: 10),
-          Expanded(child: Text(label, style: const TextStyle(fontSize: 14))),
-        ]),
+                visualDensity: VisualDensity.compact,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(child: Text(label, style: const TextStyle(fontSize: 14))),
+          ],
+        ),
       ),
     );
-    if (!boxed) return Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: row);
+    if (!boxed) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: row,
+      );
+    }
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 8),
       decoration: BoxDecoration(
-          color: p.card,
-          border: Border.all(color: p.bd),
-          borderRadius: BorderRadius.circular(14)),
+        color: p.card,
+        border: Border.all(color: p.bd),
+        borderRadius: BorderRadius.circular(14),
+      ),
       child: Material(type: MaterialType.transparency, child: row),
     );
   }
@@ -596,23 +703,29 @@ class StepBar extends StatelessWidget {
     final p = context.pal;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          for (var i = 0; i < labels.length; i++) ...[
-            if (i > 0) const SizedBox(width: 4),
-            Expanded(
-              child: Container(
-                height: 5,
-                decoration: BoxDecoration(
-                    color: i < n ? p.pr : p.bd,
-                    borderRadius: BorderRadius.circular(3)),
-              ),
-            ),
-          ],
-        ]),
-        const SizedBox(height: 6),
-        Muted('$n / ${labels.length} · ${labels[n - 1]}'),
-      ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              for (var i = 0; i < labels.length; i++) ...[
+                if (i > 0) const SizedBox(width: 4),
+                Expanded(
+                  child: Container(
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: i < n ? p.pr : p.bd,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 6),
+          Muted('$n / ${labels.length} · ${labels[n - 1]}'),
+        ],
+      ),
     );
   }
 }
@@ -622,15 +735,18 @@ class TestBand extends StatelessWidget {
   const TestBand({super.key});
   @override
   Widget build(BuildContext context) => Container(
-        color: context.pal.ac,
-        padding: EdgeInsets.only(
-            top: MediaQuery.paddingOf(context).top + 6, bottom: 6),
-        width: double.infinity,
-        child: const Text('테스트 결제 · 실제로 돈이 빠져나가지 않아요',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-                color: ink, fontSize: 12, fontWeight: FontWeight.w800)),
-      );
+    color: context.pal.ac,
+    padding: EdgeInsets.only(
+      top: MediaQuery.paddingOf(context).top + 6,
+      bottom: 6,
+    ),
+    width: double.infinity,
+    child: const Text(
+      '테스트 결제 · 실제로 돈이 빠져나가지 않아요',
+      textAlign: TextAlign.center,
+      style: TextStyle(color: ink, fontSize: 12, fontWeight: FontWeight.w800),
+    ),
+  );
 }
 
 /// 마스코트 + 제목 + 설명 + 버튼으로 된 빈 화면.
@@ -639,20 +755,28 @@ class EmptyState extends StatelessWidget {
   final String? msg;
   final Widget? action;
   final double topPad;
-  const EmptyState(this.title,
-      {super.key, this.msg, this.action, this.topPad = 40});
+  const EmptyState(
+    this.title, {
+    super.key,
+    this.msg,
+    this.action,
+    this.topPad = 40,
+  });
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: EdgeInsets.only(top: topPad, bottom: 20),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Center(child: Mascot()),
-          const SizedBox(height: 8),
-          H1(title, align: TextAlign.center),
-          if (msg != null) Muted(msg!, align: TextAlign.center),
-          if (action != null) ...[const SizedBox(height: 8), action!],
-        ]),
-      );
+    padding: EdgeInsets.only(top: topPad, bottom: 20),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Center(child: Mascot()),
+        const SizedBox(height: 8),
+        H1(title, align: TextAlign.center),
+        if (msg != null) Muted(msg!, align: TextAlign.center),
+        if (action != null) ...[const SizedBox(height: 8), action!],
+      ],
+    ),
+  );
 }
 
 /// 판정 참고용 안내 문구
@@ -660,10 +784,9 @@ class Disclaimer extends StatelessWidget {
   const Disclaimer({super.key});
   @override
   Widget build(BuildContext context) => const Padding(
-        padding: EdgeInsets.only(top: 12),
-        child: Muted('판정은 참고용이에요. 예약 전 숙소에 직접 확인하세요.',
-            align: TextAlign.center),
-      );
+    padding: EdgeInsets.only(top: 12),
+    child: Muted('판정은 참고용이에요. 예약 전 숙소에 직접 확인하세요.', align: TextAlign.center),
+  );
 }
 
 /// 역할별 하단 탭바
@@ -697,47 +820,64 @@ class RoleTabs extends StatelessWidget {
     final p = context.pal;
     return Container(
       decoration: BoxDecoration(
-          color: p.card, border: Border(top: BorderSide(color: p.bd))),
+        color: p.card,
+        border: Border(top: BorderSide(color: p.bd)),
+      ),
       padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
       child: SafeArea(
         top: false,
-        child: Row(children: [
-          for (final (r, label, icon) in _tabs[role]!)
-            Expanded(
-              child: InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: () {
-                  if (r == 'staff-logout') {
-                    context.s.update(() => context.s.staff = null);
-                    go(context, 'staff-login');
-                  } else {
-                    go(context, r);
-                  }
-                },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 2),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                      decoration: BoxDecoration(
-                          color: r == current ? p.ac : null,
-                          borderRadius: BorderRadius.circular(999)),
-                      child: Icon(icon,
-                          size: 22, color: r == current ? ink : p.mu),
-                    ),
-                    const SizedBox(height: 1),
-                    Text(label,
-                        style: TextStyle(
+        child: Row(
+          children: [
+            for (final (r, label, icon) in _tabs[role]!)
+              Expanded(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () {
+                    if (r == 'staff-logout') {
+                      context.s.update(() => context.s.staff = null);
+                      go(context, 'staff-login');
+                    } else {
+                      go(context, r);
+                    }
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: r == current ? p.ac : null,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Icon(
+                            icon,
+                            size: 22,
+                            color: r == current ? ink : p.mu,
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          label,
+                          style: TextStyle(
                             fontSize: 11,
                             color: r == current ? p.tx : p.mu,
                             fontWeight: r == current
                                 ? FontWeight.w800
-                                : FontWeight.w500)),
-                  ]),
+                                : FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-            ),
-        ]),
+          ],
+        ),
       ),
     );
   }
@@ -764,10 +904,14 @@ class HeartBtn extends StatelessWidget {
           width: size,
           height: size,
           decoration: BoxDecoration(
-              color: p.dark ? const Color(0xD90F1214) : const Color(0xEEFFFFFF),
-              shape: BoxShape.circle),
-          child: Icon(on ? Icons.favorite : Icons.favorite_border,
-              size: size * .5, color: p.dark ? p.tx : deep),
+            color: p.dark ? const Color(0xD90F1214) : const Color(0xEEFFFFFF),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            on ? Icons.favorite : Icons.favorite_border,
+            size: size * .5,
+            color: p.dark ? p.tx : deep,
+          ),
         ),
       ),
     );

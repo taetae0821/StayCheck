@@ -29,16 +29,18 @@ void goBack(BuildContext c, String fallback) {
 
 /// 목업의 짧은 페이드 + 위로 슬라이드 전환.
 Route<void> fadeRoute(RouteSettings s, Widget page) => PageRouteBuilder(
-      settings: s,
-      transitionDuration: const Duration(milliseconds: 200),
-      reverseTransitionDuration: const Duration(milliseconds: 150),
-      pageBuilder: (_, _, _) => page,
-      transitionsBuilder: (_, a, _, child) => FadeTransition(
-        opacity: a,
-        child: SlideTransition(
-          position: Tween(begin: const Offset(0, .01), end: Offset.zero)
-              .animate(CurvedAnimation(parent: a, curve: Curves.easeOut)),
-          child: child,
-        ),
-      ),
-    );
+  settings: s,
+  transitionDuration: const Duration(milliseconds: 200),
+  reverseTransitionDuration: const Duration(milliseconds: 150),
+  pageBuilder: (_, _, _) => page,
+  transitionsBuilder: (_, a, _, child) => FadeTransition(
+    opacity: a,
+    child: SlideTransition(
+      position: Tween(
+        begin: const Offset(0, .01),
+        end: Offset.zero,
+      ).animate(CurvedAnimation(parent: a, curve: Curves.easeOut)),
+      child: child,
+    ),
+  ),
+);

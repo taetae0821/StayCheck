@@ -13,17 +13,17 @@ class StayCheckApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AppScope(
-        state: state,
-        child: MaterialApp(
-          title: 'StayCheck',
-          debugShowCheckedModeBanner: false,
-          theme: buildTheme(Brightness.light),
-          darkTheme: buildTheme(Brightness.dark),
-          initialRoute: 'home',
-          onGenerateRoute: (s) {
-            final b = routes[s.name] ?? routes['home']!;
-            return fadeRoute(s, b());
-          },
-        ),
-      );
+    state: state,
+    child: MaterialApp(
+      title: 'StayCheck',
+      debugShowCheckedModeBanner: false,
+      theme: buildTheme(Brightness.light),
+      darkTheme: buildTheme(Brightness.dark),
+      initialRoute: 'home',
+      onGenerateRoute: (s) {
+        final b = routes[s.name] ?? routes['home']!;
+        return fadeRoute(s, b());
+      },
+    ),
+  );
 }

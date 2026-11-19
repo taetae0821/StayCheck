@@ -95,12 +95,13 @@ ThemeData buildTheme(Brightness b) {
     ),
     fontFamily: 'Noto Sans KR',
     textTheme: Typography.material2021().black.apply(
-          bodyColor: p.tx,
-          displayColor: p.tx,
-        ),
+      bodyColor: p.tx,
+      displayColor: p.tx,
+    ),
     checkboxTheme: CheckboxThemeData(
       fillColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? p.pr : null),
+        (s) => s.contains(WidgetState.selected) ? p.pr : null,
+      ),
       checkColor: WidgetStatePropertyAll(p.onpr),
     ),
     inputDecorationTheme: InputDecorationTheme(
