@@ -1,7 +1,9 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:staycheck/data.dart';
 import 'package:staycheck/main.dart';
+import 'package:staycheck/routes.dart';
+import 'package:staycheck/screens/admin.dart';
 import 'package:staycheck/screens/account.dart';
 import 'package:staycheck/screens/guardian.dart';
 import 'package:staycheck/screens/op_inbox.dart';
@@ -190,5 +192,35 @@ void main() {
     answerInquiry(s, 2, ' 가능해요 ');
     expect(s.pendingInquiries, 0);
     expect(s.inquiries.firstWhere((x) => x.id == 2).reply, '가능해요');
+  });
+
+  test('관리자 운영자 계정 추가 검증', () {
+    final s = AppState();
+    expect(addOperator(s, '박', 'pension-a@mail.com', 'C펜션', '1234'), isNotNull);
+    expect(addOperator(s, '박', 'bad', 'C펜션', '1234'), isNotNull);
+    expect(addOperator(s, '박', 'c@mail.com', 'C펜션', '12'), isNotNull);
+    final pw = tempPassword();
+    expect(pw.length, 8);
+    expect(addOperator(s, '박', 'c@mail.com', 'C펜션', pw), isNull);
+    expect(staffLogin(s, 'c@mail.com', pw), 'op-home');
+    expect(s.opStay, 'C펜션');
+  });
+
+  testWidgets('모든 라우트가 오류 없이 그려진다', (tester) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final s = AppState()
+      ..submitted = true
+      ..linkMade = true
+      ..appr = 1;
+    await tester.pumpWidget(StayCheckApp(state: s));
+    await tester.pumpAndSettle();
+    final nav = tester.state<NavigatorState>(find.byType(Navigator));
+    for (final r in routes.keys) {
+      nav.pushNamed(r);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: r);
+    }
   });
 }

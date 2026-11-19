@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'screens/account.dart';
+import 'screens/admin.dart';
 import 'screens/detail.dart';
 import 'screens/guardian.dart';
 import 'screens/home.dart';
@@ -43,5 +44,8 @@ final Map<String, ScreenBuilder> routes = {
   'op-req-d': () => const OpRequestDetailScreen(),
   'op-inq': () => const OpInboxScreen(),
   'op-inq-d': () => const OpInquiryDetailScreen(),
+  // 관리자
+  'ad-home': () => const AdminHomeScreen(),
+  'ad-acc': () => const AdminAccountsScreen(),
   // end
 };

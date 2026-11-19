@@ -1,0 +1,274 @@
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+
+import '../data.dart';
+import '../state.dart';
+import '../widgets/ui.dart';
+import 'account.dart';
+
+/// 임시 비밀번호 (영문 소문자+숫자 8자)
+String tempPassword([Random? r]) {
+  const cs = 'abcdefghjkmnpqrstuvwxyz23456789';
+  final rnd = r ?? Random.secure();
+  return List.generate(8, (_) => cs[rnd.nextInt(cs.length)]).join();
+}
+
+/// 운영자 계정 추가. 실패하면 오류 문구, 성공하면 null.
+String? addOperator(
+  AppState s,
+  String name,
+  String email,
+  String stay,
+  String pw,
+) {
+  if (name.trim().isEmpty) return '이름을 입력해 주세요';
+  if (!emailRe.hasMatch(email.trim())) return '이메일 형식이 맞지 않아요';
+  if (s.accounts.any((a) => a.email == email.trim())) return '이미 있는 이메일이에요';
+  if (pw.length < 4) return '비밀번호는 4자 이상이어야 해요 (임시 비밀번호를 만들어 보세요)';
+  s.update(
+    () => s.accounts.add(OpAccount(name.trim(), email.trim(), stay, pw)),
+  );
+  return null;
+}
+
+class AdminHomeScreen extends StatelessWidget {
+  const AdminHomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.s;
+    final p = context.pal;
+    final counts = {
+      for (final v in V.values) v: stays.where((x) => x.v == v).length,
+    };
+    final waiting = s.inquiries.where((x) => !x.answered).length;
+    Widget stat(String label, String value) => Expanded(
+      child: CardBox(
+        margin: const EdgeInsets.symmetric(vertical: 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Muted(label),
+            Text(
+              value,
+              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+            ),
+          ],
+        ),
+      ),
+    );
+    return AppPage(
+      top: const TopBar('관리자 대시보드'),
+      bottom: const RoleTabs('a', 'ad-home'),
+      children: [
+        Row(
+          children: [
+            stat('등록 숙소', '${stays.length}곳'),
+            const SizedBox(width: 8),
+            stat('운영자 계정', '${s.accounts.length}명'),
+          ],
+        ),
+        Row(
+          children: [
+            stat('승인 대기', '${s.submitted && s.appr == 0 ? 1 : 0}건'),
+            const SizedBox(width: 8),
+            stat('답변 대기 문의', '$waiting건'),
+          ],
+        ),
+        const H2('숙소 판정 현황'),
+        CardBox(
+          margin: EdgeInsets.zero,
+          child: Column(
+            children: [
+              for (final v in V.values)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 92,
+                        child: Text(
+                          v.label,
+                          style: TextStyle(fontSize: 12, color: p.mu),
+                        ),
+                      ),
+                      Expanded(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: LinearProgressIndicator(
+                            value: counts[v]! / stays.length,
+                            minHeight: 8,
+                            color: v.color(p),
+                            backgroundColor: p.bd,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '${counts[v]}곳',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const H2('숙소 목록'),
+        KVTable([
+          for (final x in stays)
+            (
+              x.n,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '점수 ${x.s} · ${loc[x.id]}',
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                  ),
+                  VPill(x.v),
+                ],
+              ),
+            ),
+        ], keyWidth: 80),
+      ],
+    );
+  }
+}
+
+class AdminAccountsScreen extends StatefulWidget {
+  const AdminAccountsScreen({super.key});
+
+  @override
+  State<AdminAccountsScreen> createState() => _AdminAccountsState();
+}
+
+class _AdminAccountsState extends State<AdminAccountsScreen> {
+  String name = '', email = '', stay = 'A펜션', pw = '', err = '', ok = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.s;
+    final p = context.pal;
+    return AppPage(
+      top: const TopBar('운영자 계정'),
+      bottom: const RoleTabs('a', 'ad-acc'),
+      children: [
+        for (final a in s.accounts)
+          CardBox(
+            margin: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${a.name} · ${a.stay}',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      Muted(a.email),
+                    ],
+                  ),
+                ),
+                TextButton(
+                  onPressed: () async {
+                    final yes = await showDialog<bool>(
+                      context: context,
+                      builder: (c) => AlertDialog(
+                        title: const Text('계정을 삭제할까요?'),
+                        content: Text(
+                          '${a.name} (${a.email}) 운영자는 더 이상 로그인할 수 없어요.',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(c, false),
+                            child: const Text('취소'),
+                          ),
+                          TextButton(
+                            onPressed: () => Navigator.pop(c, true),
+                            child: const Text('삭제'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (yes == true) s.update(() => s.accounts.remove(a));
+                  },
+                  child: Text('삭제', style: TextStyle(color: p.no)),
+                ),
+              ],
+            ),
+          ),
+        const H2('새 운영자 계정'),
+        CardBox(
+          margin: EdgeInsets.zero,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Field(
+                '이름',
+                first: true,
+                TextIn(value: name, onChanged: (v) => setState(() => name = v)),
+              ),
+              Field(
+                '이메일',
+                TextIn(
+                  value: email,
+                  keyboard: TextInputType.emailAddress,
+                  onChanged: (v) => setState(() => email = v),
+                ),
+              ),
+              Field(
+                '담당 숙소',
+                ChoiceGroup(
+                  options: [for (final x in stays) x.n],
+                  isOn: (v) => stay == v,
+                  onTap: (v) => setState(() => stay = v),
+                ),
+              ),
+              Field(
+                '임시 비밀번호',
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextIn(
+                        value: pw,
+                        onChanged: (v) => setState(() => pw = v),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    TextButton(
+                      onPressed: () => setState(() => pw = tempPassword()),
+                      child: const Text('만들기'),
+                    ),
+                  ],
+                ),
+              ),
+              if (err.isNotEmpty) InfoBox.text(err, color: p.no),
+              if (ok.isNotEmpty) InfoBox.text(ok, color: p.ok),
+              Btn(
+                '계정 추가',
+                onTap: () {
+                  final e = addOperator(s, name, email, stay, pw);
+                  setState(() {
+                    err = e ?? '';
+                    ok = e == null
+                        ? '$email 계정을 만들었어요. 임시 비밀번호를 운영자에게 따로 전달해 주세요.'
+                        : '';
+                    if (e == null) {
+                      name = '';
+                      email = '';
+                      pw = '';
+                    }
+                  });
+                },
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
