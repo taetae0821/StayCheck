@@ -54,4 +54,25 @@ void main() {
     expect(s.canBook, isFalse);
     expect(find.textContaining('최대 6명까지예요'), findsOneWidget);
   });
+
+  testWidgets('AI 문의를 만들어 보내면 내 문의에 보인다', (tester) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final s = AppState();
+    await tester.pumpWidget(StayCheckApp(state: s));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('A펜션').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('AI 문의'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('메시지 만들기'));
+    await tester.pumpAndSettle();
+    expect(s.msg, contains('A펜션 담당자님'));
+    await tester.tap(find.text('문의 보내기'));
+    await tester.pumpAndSettle();
+    expect(find.text('내 문의'), findsOneWidget);
+    expect(s.inquiries.first.mine, isTrue);
+    expect(find.text('답변 대기'), findsOneWidget);
+  });
 }
