@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:staycheck/data.dart';
 import 'package:staycheck/main.dart';
 import 'package:staycheck/screens/guardian.dart';
+import 'package:staycheck/screens/payment.dart';
 import 'package:staycheck/state.dart';
 
 void main() {
@@ -135,5 +136,20 @@ void main() {
       s.stBirth = '20090315';
       expect(GuardInfoScreen.valid(s), isTrue);
     });
+  });
+
+  test('결제 비밀번호: 111111은 실패, 그 외 6자리는 성공', () {
+    final s = AppState();
+    for (final d in '111111'.split('')) {
+      pressPinKey(s, d);
+    }
+    expect(s.paid, isFalse);
+    expect(s.pinMsg, 'fail');
+    var done = false;
+    for (final d in '123456'.split('')) {
+      done = pressPinKey(s, d);
+    }
+    expect(done, isTrue);
+    expect(s.paid, isTrue);
   });
 }

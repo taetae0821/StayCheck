@@ -4,6 +4,7 @@ import 'screens/detail.dart';
 import 'screens/guardian.dart';
 import 'screens/home.dart';
 import 'screens/inquiry.dart';
+import 'screens/payment.dart';
 import 'screens/request.dart';
 import 'screens/search.dart';
 
@@ -20,6 +21,9 @@ final Map<String, ScreenBuilder> routes = {
   't-inq': () => const MyInquiriesScreen(),
   't-req': () => const ConsentRequestScreen(),
   't-status': () => const StatusScreen(),
+  't-pay': () => const PayCheckScreen(),
+  't-pin': () => const PinScreen(),
+  't-done': () => const PayDoneScreen(),
   // 보호자
   'g1': () => const GuardIntroScreen(),
   'g2': () => const GuardInfoScreen(),
