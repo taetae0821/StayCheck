@@ -75,4 +75,24 @@ void main() {
     expect(s.inquiries.first.mine, isTrue);
     expect(find.text('답변 대기'), findsOneWidget);
   });
+
+  testWidgets('동의서 링크를 만들면 진행 상태에 반영된다', (tester) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final s = AppState();
+    await tester.pumpWidget(StayCheckApp(state: s));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('A펜션').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('동의서 링크 만들기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('동의서 링크 만들기'));
+    await tester.pumpAndSettle();
+    expect(s.linkMade, isTrue);
+    await tester.tap(find.text('진행 상태 보기'));
+    await tester.pumpAndSettle();
+    expect(find.text('내 요청 · A펜션'), findsOneWidget);
+    expect(find.text('완료'), findsOneWidget);
+  });
 }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'screens/detail.dart';
 import 'screens/home.dart';
 import 'screens/inquiry.dart';
+import 'screens/request.dart';
 import 'screens/search.dart';
 
 typedef ScreenBuilder = Widget Function();
@@ -16,5 +17,7 @@ final Map<String, ScreenBuilder> routes = {
   'detail': () => const DetailScreen(),
   'inquiry': () => const InquiryScreen(),
   't-inq': () => const MyInquiriesScreen(),
+  't-req': () => const ConsentRequestScreen(),
+  't-status': () => const StatusScreen(),
   // end
 };
