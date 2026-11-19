@@ -37,4 +37,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('검색 결과 3곳'), findsOneWidget);
   });
+
+  testWidgets('숙소 상세에서 인원 초과 객실은 동의서 버튼이 비활성화된다', (tester) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final s = AppState();
+    await tester.pumpWidget(StayCheckApp(state: s));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('A펜션').first);
+    await tester.pumpAndSettle();
+    expect(find.text('객실 선택'), findsOneWidget);
+    expect(s.canBook, isTrue);
+    s.update(() => s.ppl = 7);
+    await tester.pumpAndSettle();
+    expect(s.canBook, isFalse);
+    expect(find.textContaining('최대 6명까지예요'), findsOneWidget);
+  });
 }

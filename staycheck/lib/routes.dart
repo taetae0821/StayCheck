@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'screens/detail.dart';
 import 'screens/home.dart';
 import 'screens/search.dart';
 
@@ -11,5 +12,6 @@ final Map<String, ScreenBuilder> routes = {
   'home': () => const HomeScreen(),
   'search': () => const SearchScreen(),
   'results': () => const ResultsScreen(),
+  'detail': () => const DetailScreen(),
   // end
 };
