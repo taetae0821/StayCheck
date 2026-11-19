@@ -5,6 +5,7 @@ import 'screens/detail.dart';
 import 'screens/guardian.dart';
 import 'screens/home.dart';
 import 'screens/inquiry.dart';
+import 'screens/operator.dart';
 import 'screens/payment.dart';
 import 'screens/request.dart';
 import 'screens/search.dart';
@@ -34,5 +35,10 @@ final Map<String, ScreenBuilder> routes = {
   'g4': () => const GuardAuthScreen(),
   'g5': () => const GuardDocsScreen(),
   'g6': () => const GuardDoneScreen(),
+  // 운영자
+  'staff-login': () => const StaffLoginScreen(),
+  'op-home': () => const OpHomeScreen(),
+  'op-req': () => const OpRequestsScreen(),
+  'op-req-d': () => const OpRequestDetailScreen(),
   // end
 };

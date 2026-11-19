@@ -4,6 +4,7 @@ import 'package:staycheck/data.dart';
 import 'package:staycheck/main.dart';
 import 'package:staycheck/screens/account.dart';
 import 'package:staycheck/screens/guardian.dart';
+import 'package:staycheck/screens/operator.dart';
 import 'package:staycheck/screens/payment.dart';
 import 'package:staycheck/state.dart';
 
@@ -165,5 +166,20 @@ void main() {
     s.userEmail = null;
     expect(userLogin(s, 'a@b.co', 'x'), isNotNull);
     expect(userLogin(s, 'a@b.co', '1234'), isNull);
+  });
+
+  test('운영자 로그인과 승인·반려', () {
+    final s = AppState();
+    expect(staffLogin(s, 'pension-a@mail.com', 'x'), isNull);
+    expect(staffLogin(s, 'pension-a@mail.com', '1234'), 'op-home');
+    expect(staffLogin(s, adminEmail, adminPw), 'ad-home');
+    s.staff = 'pension-a@mail.com';
+    s.submitted = true;
+    expect(s.pendingRequests, 1);
+    approveRequest(s);
+    expect(s.appr, 1);
+    expect(s.pendingRequests, 0);
+    rejectRequest(s, ' 서류가 흐려요 ');
+    expect(s.rejectReason, '서류가 흐려요');
   });
 }
