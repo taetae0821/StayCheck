@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'screens/detail.dart';
+import 'screens/guardian.dart';
 import 'screens/home.dart';
 import 'screens/inquiry.dart';
 import 'screens/request.dart';
@@ -19,5 +20,12 @@ final Map<String, ScreenBuilder> routes = {
   't-inq': () => const MyInquiriesScreen(),
   't-req': () => const ConsentRequestScreen(),
   't-status': () => const StatusScreen(),
+  // 보호자
+  'g1': () => const GuardIntroScreen(),
+  'g2': () => const GuardInfoScreen(),
+  'g3': () => const GuardAgreeScreen(),
+  'g4': () => const GuardAuthScreen(),
+  'g5': () => const GuardDocsScreen(),
+  'g6': () => const GuardDoneScreen(),
   // end
 };

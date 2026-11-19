@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:staycheck/data.dart';
 import 'package:staycheck/main.dart';
+import 'package:staycheck/screens/guardian.dart';
 import 'package:staycheck/state.dart';
 
 void main() {
@@ -94,5 +95,45 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('내 요청 · A펜션'), findsOneWidget);
     expect(find.text('완료'), findsOneWidget);
+  });
+
+  group('보호자 본인확인', () {
+    test('보호자 나이·번호 검증', () {
+      final s = AppState()
+        ..guardBirth = '20100101'
+        ..guardHp = '01012345678';
+      expect(GuardAuthScreen.canSend(s), isFalse);
+      s.guardBirth = '19800101';
+      expect(GuardAuthScreen.canSend(s), isTrue);
+    });
+
+    test('틀린 번호 3회면 잠기고, 맞으면 인증된다', () {
+      final s = AppState();
+      GuardAuthScreen.send(s);
+      for (var i = 0; i < 3; i++) {
+        s.code = '000000';
+        GuardAuthScreen.verify(s);
+      }
+      expect(s.authMsg, 'lock');
+      s.code = demoCode;
+      GuardAuthScreen.verify(s);
+      expect(s.auth, isFalse);
+      GuardAuthScreen.send(s);
+      s.code = demoCode;
+      GuardAuthScreen.verify(s);
+      expect(s.auth, isTrue);
+      s.dispose();
+    });
+
+    test('학생 정보 검증', () {
+      final s = AppState()
+        ..stName = '이학생'
+        ..stBirth = '20000101'
+        ..gName = '김보호'
+        ..gPhone = '01012345678';
+      expect(GuardInfoScreen.valid(s), isFalse);
+      s.stBirth = '20090315';
+      expect(GuardInfoScreen.valid(s), isTrue);
+    });
   });
 }
