@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:staycheck/data.dart';
 import 'package:staycheck/main.dart';
+import 'package:staycheck/screens/account.dart';
 import 'package:staycheck/screens/guardian.dart';
 import 'package:staycheck/screens/payment.dart';
 import 'package:staycheck/state.dart';
@@ -151,5 +152,18 @@ void main() {
     }
     expect(done, isTrue);
     expect(s.paid, isTrue);
+  });
+
+  test('회원가입 검증과 로그인', () {
+    final s = AppState();
+    expect(userSignup(s, '', 'a@b.co', '1234', '1234'), isNotNull);
+    expect(userSignup(s, '홍', 'bad', '1234', '1234'), isNotNull);
+    expect(userSignup(s, '홍', 'student@stay.check', '1234', '1234'), isNotNull);
+    expect(userSignup(s, '홍', 'a@b.co', '1234', '9999'), isNotNull);
+    expect(userSignup(s, '홍', 'a@b.co', '1234', '1234'), isNull);
+    expect(s.userEmail, 'a@b.co');
+    s.userEmail = null;
+    expect(userLogin(s, 'a@b.co', 'x'), isNotNull);
+    expect(userLogin(s, 'a@b.co', '1234'), isNull);
   });
 }

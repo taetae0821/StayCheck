@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'screens/account.dart';
 import 'screens/detail.dart';
 import 'screens/guardian.dart';
 import 'screens/home.dart';
@@ -24,6 +25,8 @@ final Map<String, ScreenBuilder> routes = {
   't-pay': () => const PayCheckScreen(),
   't-pin': () => const PinScreen(),
   't-done': () => const PayDoneScreen(),
+  'login': () => const LoginScreen(),
+  'signup': () => const SignupScreen(),
   // 보호자
   'g1': () => const GuardIntroScreen(),
   'g2': () => const GuardInfoScreen(),
