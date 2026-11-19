@@ -264,7 +264,10 @@ class _Featured extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
                             a.n,
@@ -273,7 +276,6 @@ class _Featured extends StatelessWidget {
                               fontWeight: FontWeight.w700,
                             ),
                           ),
-                          const SizedBox(width: 8),
                           VPill(V.ok, '확인 점수 ${a.s}'),
                         ],
                       ),

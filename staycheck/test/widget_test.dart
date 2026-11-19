@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:staycheck/data.dart';
 import 'package:staycheck/main.dart';
@@ -16,5 +17,24 @@ void main() {
     expect(ageOf('20091119', now), 17);
     expect(ageOf('20091120', now), 16);
     expect(ageOf('2009111', now), -1);
+  });
+
+  testWidgets('검색하면 결과 4곳이 나오고 필터가 동작한다', (tester) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final s = AppState();
+    await tester.pumpWidget(StayCheckApp(state: s));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('숙소 검색').last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('숙소 검색하기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('숙소 검색하기'));
+    await tester.pumpAndSettle();
+    expect(find.text('검색 결과 4곳'), findsOneWidget);
+    s.update(() => s.filter.remove(V.no));
+    await tester.pumpAndSettle();
+    expect(find.text('검색 결과 3곳'), findsOneWidget);
   });
 }
