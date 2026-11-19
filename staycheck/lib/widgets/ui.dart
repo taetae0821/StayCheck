@@ -1,0 +1,775 @@
+import 'package:flutter/material.dart';
+
+import '../data.dart';
+import '../nav.dart';
+import '../state.dart';
+import '../theme.dart';
+import 'art.dart';
+
+extension PalCtx on BuildContext {
+  Pal get pal => Pal.of(this);
+}
+
+/// 화면 공통 틀: 상단 띠/제목/단계 + 스크롤 본문 + 하단 고정 영역.
+class AppPage extends StatelessWidget {
+  final Widget? band, top, header, bottom;
+  final List<Widget> children;
+  final EdgeInsets padding;
+  const AppPage({
+    super.key,
+    this.band,
+    this.top,
+    this.header,
+    this.bottom,
+    required this.children,
+    this.padding = const EdgeInsets.fromLTRB(20, 16, 20, 28),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Scaffold(
+      body: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [p.grad0, p.grad1, p.bg],
+            stops: const [0, .28, .62],
+          ),
+        ),
+        child: Column(children: [
+          ?band,
+          Expanded(
+            child: SafeArea(
+              top: band == null,
+              bottom: false,
+              child: Column(children: [
+                ?top,
+                ?header,
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: padding,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: children,
+                    ),
+                  ),
+                ),
+              ]),
+            ),
+          ),
+          ?bottom,
+        ]),
+      ),
+    );
+  }
+}
+
+class TopBar extends StatelessWidget {
+  final String title;
+  final String? back;
+  final Widget? trailing;
+  const TopBar(this.title, {super.key, this.back, this.trailing});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        constraints: const BoxConstraints(minHeight: 52),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+        child: Row(children: [
+          if (back != null) ...[
+            SquareBtn(
+              label: '뒤로',
+              onTap: () => goBack(context, back!),
+              child: const Text('‹', style: TextStyle(fontSize: 22, height: 1)),
+            ),
+            const SizedBox(width: 10),
+          ],
+          Expanded(
+            child: Text(title,
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          ),
+          ?trailing,
+        ]),
+      );
+}
+
+class SquareBtn extends StatelessWidget {
+  final String label;
+  final VoidCallback onTap;
+  final Widget child;
+  final double size;
+  const SquareBtn(
+      {super.key,
+      required this.label,
+      required this.onTap,
+      required this.child,
+      this.size = 40});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Semantics(
+      button: true,
+      label: label,
+      child: Material(
+        color: p.card,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: p.bd)),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: SizedBox.square(
+              dimension: size,
+              child: Center(
+                  child: DefaultTextStyle.merge(
+                      style: TextStyle(color: p.tx), child: child))),
+        ),
+      ),
+    );
+  }
+}
+
+/// 목업 .btn / .btn.s
+class Btn extends StatelessWidget {
+  final String label;
+  final VoidCallback? onTap;
+  final bool secondary;
+  final EdgeInsets margin;
+  const Btn(this.label,
+      {super.key,
+      this.onTap,
+      this.secondary = false,
+      this.margin = const EdgeInsets.symmetric(vertical: 8)});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final dis = onTap == null;
+    final bg = dis ? p.disBg : (secondary ? p.card : p.ac);
+    final fg = dis ? p.disFg : (secondary ? p.tx : deep);
+    final bd = dis ? p.disBd : (secondary ? p.bd : Colors.transparent);
+    return Padding(
+      padding: margin,
+      child: Material(
+        color: bg,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(color: bd)),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 52),
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Text(label,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        color: fg, fontWeight: FontWeight.w800, fontSize: 15)),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 버튼 2개 가로 배치 (오른쪽이 2배).
+class TwoBtns extends StatelessWidget {
+  final Btn left, right;
+  final int leftFlex, rightFlex;
+  const TwoBtns(this.left, this.right,
+      {super.key, this.leftFlex = 1, this.rightFlex = 2});
+
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        Expanded(flex: leftFlex, child: left),
+        const SizedBox(width: 8),
+        Expanded(flex: rightFlex, child: right),
+      ]);
+}
+
+/// 하단 고정 버튼 영역 (.fix)
+class FixBar extends StatelessWidget {
+  final List<Widget> children;
+  const FixBar({super.key, required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Container(
+      decoration: BoxDecoration(
+          color: p.card, border: Border(top: BorderSide(color: p.bd))),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+      child: SafeArea(top: false, child: Row(children: children)),
+    );
+  }
+}
+
+/// 목업 .b 배지
+class Pill extends StatelessWidget {
+  final String text;
+  final Color color;
+  const Pill(this.text, this.color, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+        decoration: BoxDecoration(
+            color: color.withValues(alpha: .14),
+            borderRadius: BorderRadius.circular(999)),
+        child: Text(text,
+            style: TextStyle(
+                color: color, fontSize: 12, fontWeight: FontWeight.w700)),
+      );
+}
+
+class VPill extends StatelessWidget {
+  final V v;
+  final String? text;
+  const VPill(this.v, [this.text, Key? key]) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) =>
+      Pill(text ?? v.label, v.color(context.pal));
+}
+
+/// 목업 .c 카드
+class CardBox extends StatelessWidget {
+  final Widget child;
+  final VoidCallback? onTap;
+  final EdgeInsets margin, padding;
+  final double radius;
+  final Color? borderColor;
+  const CardBox({
+    super.key,
+    required this.child,
+    this.onTap,
+    this.margin = const EdgeInsets.symmetric(vertical: 12),
+    this.padding = const EdgeInsets.all(16),
+    this.radius = 18,
+    this.borderColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Padding(
+      padding: margin,
+      child: Material(
+        color: p.card,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(radius),
+            side: BorderSide(
+                color: borderColor ?? p.bd,
+                width: borderColor == null ? 1 : 2)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(padding: padding, child: child),
+        ),
+      ),
+    );
+  }
+}
+
+/// 목업 .bx 안내 박스. color가 없으면 중립(.bx.v).
+class InfoBox extends StatelessWidget {
+  final Widget child;
+  final Color? color;
+  const InfoBox({super.key, required this.child, this.color});
+
+  InfoBox.text(String t, {Key? key, Color? color})
+      : this(key: key, child: Text(t), color: color);
+
+  @override
+  Widget build(BuildContext context) {
+    final c = color ?? context.pal.tx;
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+      decoration: BoxDecoration(
+          color: c.withValues(alpha: .12),
+          borderRadius: BorderRadius.circular(12)),
+      child: DefaultTextStyle.merge(
+          style: TextStyle(color: c, fontSize: 13, height: 1.55), child: child),
+    );
+  }
+}
+
+/// 짙은 초록 안내 박스 (.ai / .bn)
+class DarkNote extends StatelessWidget {
+  final String title;
+  final String body;
+  final bool big;
+  const DarkNote(this.title, this.body, {super.key, this.big = false});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.symmetric(vertical: 12),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+            color: deep, borderRadius: BorderRadius.circular(16)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title,
+              style: TextStyle(
+                  color: big ? Colors.white : context.pal.ac,
+                  fontWeight: FontWeight.w700,
+                  fontSize: big ? 15 : 13)),
+          const SizedBox(height: 4),
+          Text(body,
+              style: TextStyle(
+                  color: Colors.white.withValues(alpha: big ? .85 : 1),
+                  fontSize: 13)),
+        ]),
+      );
+}
+
+class H1 extends StatelessWidget {
+  final String text;
+  final TextAlign? align;
+  const H1(this.text, {super.key, this.align});
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text(text,
+            textAlign: align,
+            style: const TextStyle(
+                fontSize: 26,
+                height: 1.25,
+                fontWeight: FontWeight.w900,
+                letterSpacing: -.9)),
+      );
+}
+
+class H2 extends StatelessWidget {
+  final String text;
+  final EdgeInsets margin;
+  const H2(this.text,
+      {super.key, this.margin = const EdgeInsets.only(top: 20, bottom: 10)});
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: margin,
+        child: Text(text,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+      );
+}
+
+class Muted extends StatelessWidget {
+  final String text;
+  final TextAlign? align;
+  final double size;
+  const Muted(this.text, {super.key, this.align, this.size = 13});
+  @override
+  Widget build(BuildContext context) => Text(text,
+      textAlign: align,
+      style: TextStyle(color: context.pal.mu, fontSize: size, height: 1.55));
+}
+
+/// 목업 rows(): 2열 표
+class KVTable extends StatelessWidget {
+  final List<(String, Object)> rows;
+  final double keyWidth;
+  const KVTable(this.rows, {super.key, this.keyWidth = 74});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Column(children: [
+      for (final (k, v) in rows)
+        Container(
+          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
+          decoration:
+              BoxDecoration(border: Border(bottom: BorderSide(color: p.bd))),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(
+                width: keyWidth,
+                child: Text(k, style: TextStyle(color: p.mu, fontSize: 13))),
+            Expanded(
+                child: v is Widget
+                    ? v
+                    : Text('$v', style: const TextStyle(fontSize: 13))),
+          ]),
+        ),
+    ]);
+  }
+}
+
+/// 목업 .ch 칩
+class ChoiceChipX extends StatelessWidget {
+  final String label;
+  final bool on;
+  final VoidCallback? onTap;
+  final bool round;
+  const ChoiceChipX(this.label,
+      {super.key, this.on = false, this.onTap, this.round = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final r = BorderRadius.circular(round ? 999 : 12);
+    return Material(
+      color: on ? p.pr : (round ? p.card : p.bg),
+      shape: RoundedRectangleBorder(
+          borderRadius: r, side: BorderSide(color: on ? p.pr : p.bd)),
+      child: InkWell(
+        borderRadius: r,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 40),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: Text(label,
+                style: TextStyle(
+                    fontSize: 13,
+                    color: on ? p.onpr : p.tx,
+                    fontWeight: on ? FontWeight.w700 : FontWeight.w500)),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 목업 ch1(): 단일/다중 선택 칩 그룹
+class ChoiceGroup extends StatelessWidget {
+  final List<String> options;
+  final bool Function(String) isOn;
+  final void Function(String) onTap;
+  const ChoiceGroup(
+      {super.key,
+      required this.options,
+      required this.isOn,
+      required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Wrap(spacing: 6, runSpacing: 6, children: [
+        for (final o in options)
+          ChoiceChipX(o, on: isOn(o), onTap: () => onTap(o)),
+      ]);
+}
+
+/// 라벨 + 내용 (.f)
+class Field extends StatelessWidget {
+  final String label;
+  final Widget child;
+  final bool first;
+  const Field(this.label, this.child, {super.key, this.first = false});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: EdgeInsets.only(top: first ? 0 : 12, bottom: 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text(label,
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: context.pal.mu)),
+          ),
+          child,
+        ]),
+      );
+}
+
+/// 컨트롤러를 유지하는 입력창 (목업 fi()).
+class TextIn extends StatefulWidget {
+  final String value;
+  final ValueChanged<String> onChanged;
+  final TextInputType? keyboard;
+  final bool obscure;
+  final int minLines;
+  final String? hint, semanticLabel;
+  final int? maxLength;
+  const TextIn({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    this.keyboard,
+    this.obscure = false,
+    this.minLines = 1,
+    this.hint,
+    this.semanticLabel,
+    this.maxLength,
+  });
+
+  @override
+  State<TextIn> createState() => _TextInState();
+}
+
+class _TextInState extends State<TextIn> {
+  late final c = TextEditingController(text: widget.value);
+
+  @override
+  void didUpdateWidget(TextIn old) {
+    super.didUpdateWidget(old);
+    if (widget.value != c.text) c.text = widget.value;
+  }
+
+  @override
+  void dispose() {
+    c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: TextField(
+          controller: c,
+          onChanged: widget.onChanged,
+          keyboardType: widget.minLines > 1 ? TextInputType.multiline : widget.keyboard,
+          obscureText: widget.obscure,
+          minLines: widget.minLines,
+          maxLines: widget.minLines > 1 ? null : 1,
+          maxLength: widget.maxLength,
+          style: TextStyle(color: context.pal.tx, fontSize: 15),
+          decoration: InputDecoration(
+              hintText: widget.hint,
+              labelText: null,
+              counterText: '',
+              semanticCounterText: widget.semanticLabel),
+        ),
+      );
+}
+
+/// 체크박스 줄 (.ck), boxed=true면 .qk 카드형
+class CheckLine extends StatelessWidget {
+  final String label;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  final bool boxed;
+  const CheckLine(this.label,
+      {super.key,
+      required this.value,
+      required this.onChanged,
+      this.boxed = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final row = InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: () => onChanged(!value),
+      child: Padding(
+        padding: EdgeInsets.all(boxed ? 14 : 0).copyWith(
+            top: boxed ? 14 : 6, bottom: boxed ? 14 : 6),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox.square(
+            dimension: 22,
+            child: Checkbox(
+                value: value,
+                onChanged: (v) => onChanged(v ?? false),
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                visualDensity: VisualDensity.compact),
+          ),
+          const SizedBox(width: 10),
+          Expanded(child: Text(label, style: const TextStyle(fontSize: 14))),
+        ]),
+      ),
+    );
+    if (!boxed) return Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: row);
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 8),
+      decoration: BoxDecoration(
+          color: p.card,
+          border: Border.all(color: p.bd),
+          borderRadius: BorderRadius.circular(14)),
+      child: Material(type: MaterialType.transparency, child: row),
+    );
+  }
+}
+
+/// 단계 표시 (.stp)
+class StepBar extends StatelessWidget {
+  final int n;
+  final List<String> labels;
+  const StepBar(this.n, this.labels, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          for (var i = 0; i < labels.length; i++) ...[
+            if (i > 0) const SizedBox(width: 4),
+            Expanded(
+              child: Container(
+                height: 5,
+                decoration: BoxDecoration(
+                    color: i < n ? p.pr : p.bd,
+                    borderRadius: BorderRadius.circular(3)),
+              ),
+            ),
+          ],
+        ]),
+        const SizedBox(height: 6),
+        Muted('$n / ${labels.length} · ${labels[n - 1]}'),
+      ]),
+    );
+  }
+}
+
+/// 테스트 결제 안내 띠 (.band)
+class TestBand extends StatelessWidget {
+  const TestBand({super.key});
+  @override
+  Widget build(BuildContext context) => Container(
+        color: context.pal.ac,
+        padding: EdgeInsets.only(
+            top: MediaQuery.paddingOf(context).top + 6, bottom: 6),
+        width: double.infinity,
+        child: const Text('테스트 결제 · 실제로 돈이 빠져나가지 않아요',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                color: ink, fontSize: 12, fontWeight: FontWeight.w800)),
+      );
+}
+
+/// 마스코트 + 제목 + 설명 + 버튼으로 된 빈 화면.
+class EmptyState extends StatelessWidget {
+  final String title;
+  final String? msg;
+  final Widget? action;
+  final double topPad;
+  const EmptyState(this.title,
+      {super.key, this.msg, this.action, this.topPad = 40});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: EdgeInsets.only(top: topPad, bottom: 20),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Center(child: Mascot()),
+          const SizedBox(height: 8),
+          H1(title, align: TextAlign.center),
+          if (msg != null) Muted(msg!, align: TextAlign.center),
+          if (action != null) ...[const SizedBox(height: 8), action!],
+        ]),
+      );
+}
+
+/// 판정 참고용 안내 문구
+class Disclaimer extends StatelessWidget {
+  const Disclaimer({super.key});
+  @override
+  Widget build(BuildContext context) => const Padding(
+        padding: EdgeInsets.only(top: 12),
+        child: Muted('판정은 참고용이에요. 예약 전 숙소에 직접 확인하세요.',
+            align: TextAlign.center),
+      );
+}
+
+/// 역할별 하단 탭바
+class RoleTabs extends StatelessWidget {
+  final String role; // u, o, a
+  final String current;
+  const RoleTabs(this.role, this.current, {super.key});
+
+  static const _tabs = {
+    'u': [
+      ('home', '홈', Icons.home_outlined),
+      ('search', '숙소 검색', Icons.search),
+      ('t-status', '내 요청', Icons.assignment_turned_in_outlined),
+      ('login', '내 정보', Icons.person_outline),
+    ],
+    'o': [
+      ('op-home', '내 숙소', Icons.apartment_outlined),
+      ('op-req', '승인 요청', Icons.check_circle_outline),
+      ('op-inq', '문의함', Icons.chat_bubble_outline),
+      ('staff-logout', '로그아웃', Icons.logout),
+    ],
+    'a': [
+      ('ad-home', '대시보드', Icons.grid_view),
+      ('ad-acc', '운영자 계정', Icons.group_outlined),
+      ('staff-logout', '로그아웃', Icons.logout),
+    ],
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Container(
+      decoration: BoxDecoration(
+          color: p.card, border: Border(top: BorderSide(color: p.bd))),
+      padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
+      child: SafeArea(
+        top: false,
+        child: Row(children: [
+          for (final (r, label, icon) in _tabs[role]!)
+            Expanded(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () {
+                  if (r == 'staff-logout') {
+                    context.s.update(() => context.s.staff = null);
+                    go(context, 'staff-login');
+                  } else {
+                    go(context, r);
+                  }
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                      decoration: BoxDecoration(
+                          color: r == current ? p.ac : null,
+                          borderRadius: BorderRadius.circular(999)),
+                      child: Icon(icon,
+                          size: 22, color: r == current ? ink : p.mu),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(label,
+                        style: TextStyle(
+                            fontSize: 11,
+                            color: r == current ? p.tx : p.mu,
+                            fontWeight: r == current
+                                ? FontWeight.w800
+                                : FontWeight.w500)),
+                  ]),
+                ),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// 찜 버튼
+class HeartBtn extends StatelessWidget {
+  final String id;
+  final double size;
+  const HeartBtn(this.id, {super.key, this.size = 32});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.s;
+    final on = s.fav[id] == true;
+    final p = context.pal;
+    return Semantics(
+      button: true,
+      label: '찜',
+      selected: on,
+      child: GestureDetector(
+        onTap: () => s.update(() => s.fav[id] = !on),
+        child: Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+              color: p.dark ? const Color(0xD90F1214) : const Color(0xEEFFFFFF),
+              shape: BoxShape.circle),
+          child: Icon(on ? Icons.favorite : Icons.favorite_border,
+              size: size * .5, color: p.dark ? p.tx : deep),
+        ),
+      ),
+    );
+  }
+}
