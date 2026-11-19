@@ -5,6 +5,7 @@ import 'screens/detail.dart';
 import 'screens/guardian.dart';
 import 'screens/home.dart';
 import 'screens/inquiry.dart';
+import 'screens/op_inbox.dart';
 import 'screens/operator.dart';
 import 'screens/payment.dart';
 import 'screens/request.dart';
@@ -40,5 +41,7 @@ final Map<String, ScreenBuilder> routes = {
   'op-home': () => const OpHomeScreen(),
   'op-req': () => const OpRequestsScreen(),
   'op-req-d': () => const OpRequestDetailScreen(),
+  'op-inq': () => const OpInboxScreen(),
+  'op-inq-d': () => const OpInquiryDetailScreen(),
   // end
 };

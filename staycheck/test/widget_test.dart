@@ -4,6 +4,7 @@ import 'package:staycheck/data.dart';
 import 'package:staycheck/main.dart';
 import 'package:staycheck/screens/account.dart';
 import 'package:staycheck/screens/guardian.dart';
+import 'package:staycheck/screens/op_inbox.dart';
 import 'package:staycheck/screens/operator.dart';
 import 'package:staycheck/screens/payment.dart';
 import 'package:staycheck/state.dart';
@@ -181,5 +182,13 @@ void main() {
     expect(s.pendingRequests, 0);
     rejectRequest(s, ' 서류가 흐려요 ');
     expect(s.rejectReason, '서류가 흐려요');
+  });
+
+  test('운영자가 답변하면 문의 상태가 바뀐다', () {
+    final s = AppState()..staff = 'pension-a@mail.com';
+    expect(s.pendingInquiries, 1);
+    answerInquiry(s, 2, ' 가능해요 ');
+    expect(s.pendingInquiries, 0);
+    expect(s.inquiries.firstWhere((x) => x.id == 2).reply, '가능해요');
   });
 }
