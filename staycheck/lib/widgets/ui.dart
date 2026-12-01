@@ -72,34 +72,94 @@ class AppPage extends StatelessWidget {
 
 class TopBar extends StatelessWidget {
   final String title;
-  final String? back;
+  final String? back, sub;
   final Widget? trailing;
-  const TopBar(this.title, {super.key, this.back, this.trailing});
+  const TopBar(this.title, {super.key, this.back, this.trailing, this.sub});
 
   @override
   Widget build(BuildContext context) => Container(
-    constraints: const BoxConstraints(minHeight: 52),
+    constraints: const BoxConstraints(minHeight: 56),
     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
     child: Row(
       children: [
         if (back != null) ...[
-          SquareBtn(
+          RoundBtn(
             label: '뒤로',
+            icon: Icons.chevron_left,
             onTap: () => goBack(context, back!),
-            child: const Text('‹', style: TextStyle(fontSize: 22, height: 1)),
           ),
           const SizedBox(width: 10),
         ],
         Expanded(
-          child: Text(
-            title,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(text: title),
+                if (sub != null)
+                  TextSpan(
+                    text: '  ·  $sub',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+              ],
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: sub != null ? 20 : 17,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -.4,
+            ),
           ),
         ),
         ?trailing,
       ],
     ),
   );
+}
+
+/// 흰 동그라미 아이콘 버튼 (뒤로 가기, 알림)
+class RoundBtn extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final VoidCallback? onTap;
+  final double size;
+  final bool border;
+  const RoundBtn({
+    super.key,
+    required this.label,
+    required this.icon,
+    this.onTap,
+    this.size = 38,
+    this.border = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Semantics(
+      button: true,
+      label: label,
+      child: Material(
+        color: p.dark ? const Color(0xD90F1214) : Colors.white,
+        shape: CircleBorder(
+          side: border ? BorderSide(color: p.bd) : BorderSide.none,
+        ),
+        elevation: border ? 0 : 1,
+        shadowColor: Colors.black26,
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox.square(
+            dimension: size,
+            child: Icon(icon, size: size * .58, color: p.tx),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class SquareBtn extends StatelessWidget {
@@ -151,11 +211,13 @@ class Btn extends StatelessWidget {
   final VoidCallback? onTap;
   final bool secondary;
   final EdgeInsets margin;
+  final IconData? icon;
   const Btn(
     this.label, {
     super.key,
     this.onTap,
     this.secondary = false,
+    this.icon,
     this.margin = const EdgeInsets.symmetric(vertical: 8),
   });
 
@@ -165,14 +227,19 @@ class Btn extends StatelessWidget {
     final dis = onTap == null;
     final bg = dis ? p.disBg : (secondary ? p.card : p.ac);
     final fg = dis ? p.disFg : (secondary ? p.tx : deep);
-    final bd = dis ? p.disBd : (secondary ? p.bd : Colors.transparent);
+    final bd = dis ? p.disBd : (secondary ? p.tx : Colors.transparent);
+    final text = Text(
+      label,
+      textAlign: TextAlign.center,
+      style: TextStyle(color: fg, fontWeight: FontWeight.w800, fontSize: 15),
+    );
     return Padding(
       padding: margin,
       child: Material(
         color: bg,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: bd),
+          side: BorderSide(color: bd, width: secondary && !dis ? 1.2 : 1),
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
@@ -185,15 +252,16 @@ class Btn extends StatelessWidget {
                   horizontal: 12,
                   vertical: 8,
                 ),
-                child: Text(
-                  label,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: fg,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
-                  ),
-                ),
+                child: icon == null
+                    ? text
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(icon, size: 18, color: fg),
+                          const SizedBox(width: 6),
+                          Flexible(child: text),
+                        ],
+                      ),
               ),
             ),
           ),
@@ -712,7 +780,7 @@ class StepBar extends StatelessWidget {
                 if (i > 0) const SizedBox(width: 4),
                 Expanded(
                   child: Container(
-                    height: 5,
+                    height: 4,
                     decoration: BoxDecoration(
                       color: i < n ? p.pr : p.bd,
                       borderRadius: BorderRadius.circular(3),
@@ -722,8 +790,6 @@ class StepBar extends StatelessWidget {
               ],
             ],
           ),
-          const SizedBox(height: 6),
-          Muted('$n / ${labels.length} · ${labels[n - 1]}'),
         ],
       ),
     );

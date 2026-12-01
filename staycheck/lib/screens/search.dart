@@ -4,6 +4,7 @@ import '../data.dart';
 import '../nav.dart';
 import '../state.dart';
 import '../widgets/stay_row.dart';
+import 'home.dart' show stayTypes;
 import '../widgets/ui.dart';
 
 class SearchScreen extends StatelessWidget {
@@ -18,18 +19,29 @@ class SearchScreen extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
       children: [
         const H1('어떤 숙소를\n찾으세요?'),
-        const Muted('조건을 고르면 숙소별 입실 판정을 보여 드려요.', size: 15),
+        Muted(
+          '강릉시 숙박업소 ${stays.length}곳 중에서 조건에 맞는 곳의 입실 판정을 보여 드려요.',
+          size: 14,
+        ),
         CardBox(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Field(
-                '지역',
+                '지역 · 강릉시',
                 first: true,
                 ChoiceGroup(
-                  options: const ['가평군', '강릉시', '태안군'],
+                  options: s.dongs,
                   isOn: (v) => s.loc == v,
                   onTap: (v) => s.update(() => s.loc = v),
+                ),
+              ),
+              Field(
+                '숙소 유형',
+                ChoiceGroup(
+                  options: stayTypes,
+                  isOn: (v) => s.kind == v,
+                  onTap: (v) => s.update(() => s.kind = v),
                 ),
               ),
               Field(
@@ -87,6 +99,7 @@ class SearchScreen extends StatelessWidget {
                 TextIn(
                   value: s.bud,
                   keyboard: TextInputType.number,
+                  hint: '비우면 예산 제한 없음',
                   onChanged: (v) => s.bud = v,
                 ),
               ),
@@ -106,7 +119,10 @@ class SearchScreen extends StatelessWidget {
         Btn(
           '숙소 검색하기',
           onTap: () {
-            s.update(() => s.searched = true);
+            s.update(() {
+              s.searched = true;
+              s.shown = 20;
+            });
             go(context, 'results');
           },
         ),
@@ -146,9 +162,10 @@ class ResultsScreen extends StatelessWidget {
           spacing: 6,
           runSpacing: 6,
           children: [
-            ChoiceChipX('${s.loc} · ${s.ppl}명'),
+            ChoiceChipX('${s.loc == '전체' ? '강릉시 전체' : s.loc} · ${s.ppl}명'),
+            if (s.kind != '전체') ChoiceChipX(s.kind),
             ChoiceChipX(s.lv),
-            ChoiceChipX('1인 ${s.bud}원 이하'),
+            if (s.bud.isNotEmpty) ChoiceChipX('1인 ${s.bud}원 이하'),
           ],
         ),
         TwoBtns(
@@ -180,20 +197,32 @@ class ResultsScreen extends StatelessWidget {
         if (list.isEmpty)
           EmptyState(
             '조건에 맞는 숙소가 없어요',
-            msg: '판정 필터를 늘려 보세요.',
+            msg: '지역·유형·예산이나 판정 필터를 넓혀 보세요.',
             topPad: 30,
             action: Btn(
               '필터 초기화',
-              onTap: () => s.update(() => s.filter = [...V.values]),
+              onTap: () => s.update(() {
+                s.filter = [...V.values];
+                s.loc = '전체';
+                s.kind = '전체';
+                s.bud = '';
+              }),
             ),
           )
-        else
-          for (final x in list) StayRow(x),
+        else ...[
+          for (final x in list.take(s.shown)) StayRow(x),
+          if (list.length > s.shown)
+            Btn(
+              '${list.length - s.shown}곳 더 보기',
+              secondary: true,
+              onTap: () => s.update(() => s.shown += 20),
+            ),
+        ],
         if (list.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text(
-              '판정 기준: 운영자 확인 정보 · 검색 조건(${s.lv}, 보호자 동행 ${s.esc})',
+              '판정 기준: 운영자 확인 정보 · 공공데이터 영업상태 · 검색 조건(${s.lv}, 보호자 동행 ${s.esc})',
               style: TextStyle(color: p.mu, fontSize: 12),
               textAlign: TextAlign.center,
             ),

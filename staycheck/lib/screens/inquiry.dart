@@ -1,21 +1,30 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../data.dart';
 import '../nav.dart';
 import '../state.dart';
+import '../theme.dart';
+import '../widgets/kit.dart';
 import '../widgets/ui.dart';
 
-/// 고른 질문으로 문의 글 초안을 만든다 (목업 mk()).
+/// 고른 질문으로 문의 글 초안을 만든다.
 String draftInquiry(AppState s) {
   final picked = [
     for (var i = 0; i < inquiryQuestions.length; i++)
       if (s.qs[i]) inquiryQuestions[i],
+    if (s.qs[3] && s.qOther.trim().isNotEmpty) s.qOther.trim(),
   ];
+  final ask = picked.isEmpty ? '' : ' ${picked.join(', ')}도 알려 주세요.';
   return '안녕하세요, ${s.stay.n} 담당자님. 11월 21일 ${s.lv} ${s.ppl}명이 보호자 없이 '
-      '${s.room.n}에서 1박 숙박이 가능한지 문의드립니다. ${picked.join(', ')}도 알려 주세요.';
+      '1박 숙박이 가능한지 문의드립니다.$ask';
 }
 
+/// 지금 보이는 문의 글 (직접 고치지 않았으면 항상 최신 초안).
+String inquiryText(AppState s) => s.edited ? s.msg : draftInquiry(s);
+
 void sendInquiry(AppState s) {
+  final text = inquiryText(s).trim();
   s.update(() {
     s.inquiries.insert(
       0,
@@ -25,7 +34,7 @@ void sendInquiry(AppState s) {
         stay: s.cur,
         n: s.stay.n,
         room: s.room.n,
-        text: s.msg.trim(),
+        text: text,
         ai: true,
         edited: s.edited,
         answered: false,
@@ -33,7 +42,6 @@ void sendInquiry(AppState s) {
         d: '11.19',
       ),
     );
-    s.gen = false;
     s.msg = '';
     s.edited = false;
   });
@@ -46,82 +54,278 @@ class InquiryScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.s;
     final p = context.pal;
+    final text = inquiryText(s);
+    final tel = s.stay.tel;
+    final canUse = s.qs.any((x) => x) && text.trim().length > 4;
+
+    void copy(String t, String done) {
+      Clipboard.setData(ClipboardData(text: t));
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(done)));
+    }
+
     return AppPage(
       top: TopBar('${s.stay.n}에 문의하기', back: 'detail'),
-      children: s.gen
-          ? [
-              Wrap(
-                spacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
+      bottom: Container(
+        decoration: BoxDecoration(
+          color: p.card,
+          border: Border(top: BorderSide(color: p.bd)),
+        ),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Btn(
+                '문의 글 복사하기',
+                icon: Icons.copy_rounded,
+                margin: EdgeInsets.zero,
+                onTap: canUse ? () => copy(text, '문의 글을 복사했어요') : null,
+              ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Pill('AI 작성', p.pe),
-                  Muted('${s.edited ? '직접 수정함 · ' : ''}수정할 수 있어요'),
+                  LinkBtn(
+                    '질문 다시 고르기',
+                    icon: Icons.refresh,
+                    onTap: () => s.update(() {
+                      s.qs = [false, false, false, false];
+                      s.qOther = '';
+                      s.msg = '';
+                      s.edited = false;
+                    }),
+                  ),
+                  Text('·', style: TextStyle(color: p.mu)),
+                  LinkBtn(
+                    '앱으로 보내기',
+                    icon: Icons.send_outlined,
+                    onTap: canUse
+                        ? () {
+                            sendInquiry(s);
+                            go(context, 't-inq');
+                          }
+                        : null,
+                  ),
                 ],
               ),
-              const SizedBox(height: 6),
-              TextIn(
-                value: s.msg,
-                minLines: 7,
-                semanticLabel: '메시지',
-                onChanged: (v) => s.update(() {
-                  s.msg = v;
-                  s.edited = v != s.baseMsg;
-                }),
+            ],
+          ),
+        ),
+      ),
+      children: [
+        const Text(
+          '무엇이 궁금하세요?',
+          style: TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w900,
+            letterSpacing: -.6,
+          ),
+        ),
+        const SizedBox(height: 2),
+        const Muted('고르면 AI가 숙소에 보낼 문의 글을 써 줘요.', size: 13),
+        const SizedBox(height: 6),
+        GroupCard(
+          children: [
+            for (var i = 0; i < inquiryQuestions.length; i++)
+              _Q(
+                inquiryQuestions[i],
+                value: s.qs[i],
+                onChanged: (v) => s.update(() => s.qs[i] = v),
               ),
-              const InfoBox(
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(text: '문의는 앱으로 숙소 운영자에게 전달돼요. 운영자에게는 '),
-                      TextSpan(
-                        text: 'AI 작성',
-                        style: TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                      TextSpan(text: ' 표시가 함께 보여요.'),
-                    ],
+            _Q(
+              '기타',
+              value: s.qs[3],
+              onChanged: (v) => s.update(() => s.qs[3] = v),
+              trailing: Expanded(
+                child: Theme(
+                  data: Theme.of(context).copyWith(
+                    inputDecorationTheme: Theme.of(context).inputDecorationTheme
+                        .copyWith(
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                        ),
+                  ),
+                  child: TextIn(
+                    value: s.qOther,
+                    hint: '직접 입력',
+                    onChanged: (v) => s.update(() {
+                      s.qOther = v;
+                      s.qs[3] = v.trim().isNotEmpty;
+                    }),
                   ),
                 ),
               ),
-              Btn(
-                '문의 보내기',
-                onTap: s.msg.trim().length > 4
-                    ? () {
-                        sendInquiry(s);
-                        go(context, 't-inq');
-                      }
-                    : null,
+            ),
+          ],
+        ),
+        const Label('AI가 만든 문의 글'),
+        CardBox(
+          margin: EdgeInsets.zero,
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: deep,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.auto_awesome, size: 12, color: p.ac),
+                        const SizedBox(width: 3),
+                        const Text(
+                          'AI 작성',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Spacer(),
+                  Muted(s.edited ? '직접 수정함' : '직접 수정할 수 있어요', size: 11),
+                ],
               ),
-              const Muted('AI가 쓴 글이에요. 보내기 전에 꼭 확인하세요.'),
-              Btn(
-                '질문 다시 고르기',
-                secondary: true,
-                onTap: () => s.update(() => s.gen = false),
-              ),
-            ]
-          : [
-              const H1('무엇이 궁금하세요?'),
-              const Muted('고른 질문으로 AI가 문의 글을 만들어 줘요.', size: 15),
-              const SizedBox(height: 10),
-              for (var i = 0; i < inquiryQuestions.length; i++)
-                CheckLine(
-                  inquiryQuestions[i],
-                  boxed: true,
-                  value: s.qs[i],
-                  onChanged: (v) => s.update(() => s.qs[i] = v),
+              Theme(
+                data: Theme.of(context).copyWith(
+                  inputDecorationTheme: const InputDecorationTheme(
+                    border: InputBorder.none,
+                    contentPadding: EdgeInsets.symmetric(vertical: 8),
+                    isDense: true,
+                  ),
                 ),
-              Btn(
-                '메시지 만들기',
-                onTap: s.qs.any((x) => x)
-                    ? () => s.update(() {
-                        s.msg = s.baseMsg = draftInquiry(s);
-                        s.edited = false;
-                        s.gen = true;
-                      })
-                    : null,
+                child: TextIn(
+                  value: text,
+                  minLines: 4,
+                  semanticLabel: '문의 글',
+                  onChanged: (v) => s.update(() {
+                    s.msg = v;
+                    s.edited = v != draftInquiry(s);
+                  }),
+                ),
               ),
             ],
+          ),
+        ),
+        CardBox(
+          margin: const EdgeInsets.only(top: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: p.ac.withValues(alpha: .45),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.call_outlined, size: 18, color: deep),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      '숙소 연락처',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                      ),
+                    ),
+                    Muted(tel.isEmpty ? '등록된 번호가 없어요' : tel, size: 12),
+                  ],
+                ),
+              ),
+              OutlinedButton(
+                onPressed: tel.isEmpty
+                    ? null
+                    : () => copy(tel, '전화번호 $tel 을 복사했어요'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: p.tx,
+                  side: BorderSide(color: p.tx),
+                  minimumSize: const Size(52, 34),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                child: const Text(
+                  '전화',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const Padding(
+          padding: EdgeInsets.only(top: 10),
+          child: Muted(
+            'AI가 쓴 글이에요. 보내기 전에 꼭 확인하세요. 앱으로 보내면 운영자에게 AI 작성 표시가 함께 보여요.',
+            size: 11.5,
+          ),
+        ),
+      ],
     );
   }
+}
+
+/// 체크 목록 한 줄 (카드 안)
+class _Q extends StatelessWidget {
+  final String label;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  final Widget? trailing;
+  const _Q(
+    this.label, {
+    required this.value,
+    required this.onChanged,
+    this.trailing,
+  });
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: () => onChanged(!value),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      child: Row(
+        children: [
+          SizedBox.square(
+            dimension: 22,
+            child: Checkbox(
+              value: value,
+              onChanged: (v) => onChanged(v ?? false),
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: VisualDensity.compact,
+            ),
+          ),
+          const SizedBox(width: 10),
+          if (trailing == null)
+            Expanded(child: Text(label, style: const TextStyle(fontSize: 13.5)))
+          else ...[
+            Text(label, style: const TextStyle(fontSize: 13.5)),
+            const SizedBox(width: 12),
+            trailing!,
+          ],
+        ],
+      ),
+    ),
+  );
 }
 
 /// 답변 상태 배지

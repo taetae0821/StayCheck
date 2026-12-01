@@ -9,9 +9,147 @@ import 'package:staycheck/screens/guardian.dart';
 import 'package:staycheck/screens/op_inbox.dart';
 import 'package:staycheck/screens/operator.dart';
 import 'package:staycheck/screens/payment.dart';
+import 'package:staycheck/services/tour_api.dart';
 import 'package:staycheck/state.dart';
 
 void main() {
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    await StayDb.load();
+  });
+
+  group('공공데이터', () {
+    test('CSV 파서는 따옴표 안의 쉼표를 한 칸으로 읽는다', () {
+      final r = parseCsv('a,b,c\n1,"5,133.10","스미다, 강릉"\n');
+      expect(r.length, 2);
+      expect(r[1], ['1', '5,133.10', '스미다, 강릉']);
+    });
+
+    test('강릉시 숙박업 CSV: 영업 521곳 · 폐업 330곳', () {
+      expect(stays.length, 521);
+      expect(StayDb.closedCount, 330);
+      final h = stayByName('경포비치호텔')!;
+      expect(h.kind, '일반호텔');
+      expect(h.western, 51);
+      expect(h.korean, 17);
+      expect(h.tel, '033-644-2277');
+      expect(h.loc, '강릉시 강문동');
+      expect(h.s, 40);
+      expect(h.v, V.pe);
+      expect(stays.every((x) => x.v == V.pe), isTrue);
+    });
+
+    test('정책이 없는 숙소는 추가 확인 필요, 점수는 공공데이터 항목만', () {
+      final x = stays.firstWhere((s) => s.policy == null && s.roomCount > 0);
+      expect(x.v, V.pe);
+      expect(x.s, 40);
+    });
+
+    test('관광공사 응답 파싱: 목록·단건·빈 결과·오류', () {
+      Map<String, dynamic> wrap(Object items) => {
+        'response': {
+          'header': {'resultCode': '0000', 'resultMsg': 'OK'},
+          'body': {'items': items},
+        },
+      };
+      expect(
+        TourApi.parseItems(
+          wrap({
+            'item': [
+              {'title': 'a'},
+              {'title': 'b'},
+            ],
+          }),
+        ).length,
+        2,
+      );
+      expect(
+        TourApi.parseItems(
+          wrap({
+            'item': {'title': 'a'},
+          }),
+        ).length,
+        1,
+      );
+      expect(TourApi.parseItems(wrap('')), isEmpty);
+      expect(
+        () => TourApi.parseItems({
+          'response': {
+            'header': {'resultCode': '30', 'resultMsg': 'SERVICE KEY ERROR'},
+          },
+        }),
+        throwsA(isA<TourApiException>()),
+      );
+      expect(
+        () => TourApi.parseItems({
+          'OpenAPI_ServiceResponse': {
+            'cmmMsgHeader': {'returnAuthMsg': '등록되지 않은 서비스키'},
+          },
+        }),
+        throwsA(
+          isA<TourApiException>().having(
+            (e) => e.message,
+            'message',
+            '등록되지 않은 서비스키',
+          ),
+        ),
+      );
+    });
+
+    test('API 숙소: 중복은 CSV 기준, CSV에 없는 강릉 숙소만 추가', () {
+      final h = stayByName('호텔야자 강릉역점')!;
+      final csvTel = h.tel;
+      final (dup, added) = mergeTourStays(StayDb.all, const [
+        TourStay(
+          contentId: '1',
+          title: '호텔야자 강릉역점',
+          addr: '강원특별자치도 강릉시 어딘가',
+          tel: '010-9999-9999',
+          image: 'http://tong.visitkorea.or.kr/a.jpg',
+          cat3: 'B02010900',
+        ),
+        TourStay(
+          contentId: '2',
+          title: '서울 숙소',
+          addr: '서울특별시 어딘가 1',
+          tel: '',
+          image: '',
+          cat3: '',
+        ),
+        TourStay(
+          contentId: '3',
+          title: '강릉 새 펜션',
+          addr: '강원특별자치도 강릉시 해안로 1',
+          addr2: '(강문동)',
+          tel: '033-000-1111',
+          image: '',
+          cat3: 'B02010700',
+        ),
+      ]);
+      expect(dup, 1);
+      expect(added, 1); // 서울 숙소는 제외
+      expect(h.tel, csvTel); // 겹치면 CSV 데이터 그대로
+      expect(h.source, 'csv');
+      expect(h.image, 'https://tong.visitkorea.or.kr/a.jpg');
+      StayDb.sort();
+      final n = stayByName('강릉 새 펜션')!;
+      expect(n.source, 'api');
+      expect(n.type, '펜션');
+      expect(n.loc, '강릉시 강문동');
+      expect(n.v, V.pe);
+      expect(stays.length, 522);
+      StayDb.resetApi();
+      expect(stays.length, 521);
+      expect(h.image, isNull);
+    });
+
+    test('키가 없으면 API를 부르지 않는다', () async {
+      final s = AppState(api: TourApi(key: ''));
+      await s.loadTour();
+      expect(s.apiStatus, 'off');
+    });
+  });
+
   testWidgets('앱이 홈 화면으로 시작한다', (tester) async {
     await tester.pumpWidget(StayCheckApp(state: AppState()));
     await tester.pumpAndSettle();
@@ -24,9 +162,11 @@ void main() {
     expect(ageOf('20091119', now), 17);
     expect(ageOf('20091120', now), 16);
     expect(ageOf('2009111', now), -1);
+    expect(ageOf6('900101', now), 36);
+    expect(ageOf6('100101', now), 16);
   });
 
-  testWidgets('검색하면 결과 4곳이 나오고 필터가 동작한다', (tester) async {
+  testWidgets('검색하면 강릉 숙소가 나오고 필터가 동작한다', (tester) async {
     tester.view.physicalSize = const Size(1170, 2532);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -39,10 +179,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('숙소 검색하기'));
     await tester.pumpAndSettle();
-    expect(find.text('검색 결과 4곳'), findsOneWidget);
+    expect(find.text('검색 결과 ${stays.length}곳'), findsOneWidget);
     s.update(() => s.filter.remove(V.no));
     await tester.pumpAndSettle();
-    expect(find.text('검색 결과 3곳'), findsOneWidget);
+    expect(find.text('검색 결과 ${stays.length}곳'), findsOneWidget);
+    s.update(() => s.filter = [V.ok]);
+    await tester.pumpAndSettle();
+    expect(find.text('조건에 맞는 숙소가 없어요'), findsOneWidget);
   });
 
   testWidgets('숙소 상세에서 인원 초과 객실은 동의서 버튼이 비활성화된다', (tester) async {
@@ -52,14 +195,19 @@ void main() {
     final s = AppState();
     await tester.pumpWidget(StayCheckApp(state: s));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('A펜션').first);
+    await tester.tap(find.text('경포비치호텔').first);
     await tester.pumpAndSettle();
     expect(find.text('객실 선택'), findsOneWidget);
+    expect(s.canBook, isFalse); // 공공데이터 그대로는 추가 확인 필요
+    s.staff = 'gyeongpo@mail.com';
+    expect(savePolicy(s), isNull);
+    await tester.pumpAndSettle();
+    expect(s.stay.v, V.co);
     expect(s.canBook, isTrue);
     s.update(() => s.ppl = 7);
     await tester.pumpAndSettle();
     expect(s.canBook, isFalse);
-    expect(find.textContaining('최대 6명까지예요'), findsOneWidget);
+    expect(find.textContaining('명까지예요'), findsOneWidget);
   });
 
   testWidgets('AI 문의를 만들어 보내면 내 문의에 보인다', (tester) async {
@@ -69,17 +217,15 @@ void main() {
     final s = AppState();
     await tester.pumpWidget(StayCheckApp(state: s));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('A펜션').first);
+    await tester.tap(find.text('경포비치호텔').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('AI 문의'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('메시지 만들기'));
-    await tester.pumpAndSettle();
-    expect(s.msg, contains('A펜션 담당자님'));
-    await tester.tap(find.text('문의 보내기'));
+    await tester.tap(find.text('앱으로 보내기'));
     await tester.pumpAndSettle();
     expect(find.text('내 문의'), findsOneWidget);
     expect(s.inquiries.first.mine, isTrue);
+    expect(s.inquiries.first.text, contains('경포비치호텔 담당자님'));
     expect(find.text('답변 대기'), findsOneWidget);
   });
 
@@ -90,7 +236,9 @@ void main() {
     final s = AppState();
     await tester.pumpWidget(StayCheckApp(state: s));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('A펜션').first);
+    s.staff = 'gyeongpo@mail.com';
+    savePolicy(s);
+    await tester.tap(find.text('경포비치호텔').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('동의서 링크 만들기'));
     await tester.pumpAndSettle();
@@ -99,17 +247,17 @@ void main() {
     expect(s.linkMade, isTrue);
     await tester.tap(find.text('진행 상태 보기'));
     await tester.pumpAndSettle();
-    expect(find.text('내 요청 · A펜션'), findsOneWidget);
+    expect(find.textContaining('경포비치호텔', findRichText: true), findsWidgets);
     expect(find.text('완료'), findsOneWidget);
   });
 
   group('보호자 본인확인', () {
     test('보호자 나이·번호 검증', () {
       final s = AppState()
-        ..guardBirth = '20100101'
+        ..guardBirth = '100101'
         ..guardHp = '01012345678';
       expect(GuardAuthScreen.canSend(s), isFalse);
-      s.guardBirth = '19800101';
+      s.guardBirth = '800101';
       expect(GuardAuthScreen.canSend(s), isTrue);
     });
 
@@ -173,10 +321,10 @@ void main() {
 
   test('운영자 로그인과 승인·반려', () {
     final s = AppState();
-    expect(staffLogin(s, 'pension-a@mail.com', 'x'), isNull);
-    expect(staffLogin(s, 'pension-a@mail.com', '1234'), 'op-home');
+    expect(staffLogin(s, 'gyeongpo@mail.com', 'x'), isNull);
+    expect(staffLogin(s, 'gyeongpo@mail.com', '1234'), 'op-home');
     expect(staffLogin(s, adminEmail, adminPw), 'ad-home');
-    s.staff = 'pension-a@mail.com';
+    s.staff = 'gyeongpo@mail.com';
     s.submitted = true;
     expect(s.pendingRequests, 1);
     approveRequest(s);
@@ -186,8 +334,26 @@ void main() {
     expect(s.rejectReason, '서류가 흐려요');
   });
 
+  test('운영자가 정책을 저장해야 판정이 바뀐다', () {
+    final s = AppState()..staff = 'yaja@mail.com';
+    final st = stayByName('호텔야자 강릉역점')!;
+    expect(st.v, V.pe);
+    s.policy.esc = '필수';
+    expect(savePolicy(s), isNull);
+    expect(st.v, V.no);
+    s.policy.esc = '불필요';
+    savePolicy(s);
+    expect(st.v, V.ok);
+    expect(st.s, 100);
+    expect(stays.first, st); // 정책 숙소가 먼저
+    s.policy.base = '9';
+    expect(savePolicy(s), isNotNull);
+    AppState();
+    expect(st.v, V.pe); // 새 상태에서는 다시 공공데이터 기준
+  });
+
   test('운영자가 답변하면 문의 상태가 바뀐다', () {
-    final s = AppState()..staff = 'pension-a@mail.com';
+    final s = AppState()..staff = 'gyeongpo@mail.com';
     expect(s.pendingInquiries, 1);
     answerInquiry(s, 2, ' 가능해요 ');
     expect(s.pendingInquiries, 0);
@@ -196,14 +362,17 @@ void main() {
 
   test('관리자 운영자 계정 추가 검증', () {
     final s = AppState();
-    expect(addOperator(s, '박', 'pension-a@mail.com', 'C펜션', '1234'), isNotNull);
-    expect(addOperator(s, '박', 'bad', 'C펜션', '1234'), isNotNull);
-    expect(addOperator(s, '박', 'c@mail.com', 'C펜션', '12'), isNotNull);
+    expect(
+      addOperator(s, '박', 'gyeongpo@mail.com', '호텔야자 강릉역점', '1234'),
+      isNotNull,
+    );
+    expect(addOperator(s, '박', 'bad', '호텔야자 강릉역점', '1234'), isNotNull);
+    expect(addOperator(s, '박', 'c@mail.com', '호텔야자 강릉역점', '12'), isNotNull);
     final pw = tempPassword();
     expect(pw.length, 8);
-    expect(addOperator(s, '박', 'c@mail.com', 'C펜션', pw), isNull);
+    expect(addOperator(s, '박', 'c@mail.com', '호텔야자 강릉역점', pw), isNull);
     expect(staffLogin(s, 'c@mail.com', pw), 'op-home');
-    expect(s.opStay, 'C펜션');
+    expect(s.opStay, '호텔야자 강릉역점');
   });
 
   testWidgets('모든 라우트가 오류 없이 그려진다', (tester) async {

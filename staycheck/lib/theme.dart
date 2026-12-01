@@ -31,20 +31,20 @@ class Pal {
   static const light = Pal(
     dark: false,
     page: Color(0xFFFFFFFF),
-    bg: Color(0xFFF6FBEC),
+    bg: Color(0xFFF3F8E7),
     card: Color(0xFFFFFFFF),
-    tx: Color(0xFF101512),
-    mu: Color(0xFF47534C),
-    bd: Color(0xFFE1E9D8),
-    pr: Color(0xFF12372F),
+    tx: Color(0xFF151C1B),
+    mu: Color(0xFF5A6661),
+    bd: Color(0xFFE3EADA),
+    pr: Color(0xFF1E2B2A),
     onpr: Color(0xFFFFFFFF),
-    ac: Color(0xFFC6EA7D),
-    ok: Color(0xFF15803D),
+    ac: Color(0xFFC9E68B),
+    ok: Color(0xFF2F7D3E),
     co: Color(0xFFB45309),
     pe: Color(0xFF475569),
     no: Color(0xFFB91C1C),
-    grad0: Color(0xFFE2F4B8),
-    grad1: Color(0xFFF1F9DC),
+    grad0: Color(0xFFEAF5D2),
+    grad1: Color(0xFFF1F8E2),
     disBg: Color(0xFFDDE4D5),
     disFg: Color(0xFF56625B),
     disBd: Color(0xFFCFD8C6),
@@ -78,7 +78,10 @@ class Pal {
 
 /// 모드와 상관없이 쓰는 고정 색.
 const ink = Color(0xFF15171C);
-const deep = Color(0xFF12372F);
+const deep = Color(0xFF1E2B2A);
+
+/// 체크박스·완료 표시용 초록
+const leaf = Color(0xFF5E9E2F);
 
 ThemeData buildTheme(Brightness b) {
   final p = b == Brightness.dark ? Pal.night : Pal.light;
@@ -100,9 +103,11 @@ ThemeData buildTheme(Brightness b) {
     ),
     checkboxTheme: CheckboxThemeData(
       fillColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected) ? p.pr : null,
+        (s) => s.contains(WidgetState.selected) ? leaf : null,
       ),
-      checkColor: WidgetStatePropertyAll(p.onpr),
+      checkColor: const WidgetStatePropertyAll(Colors.white),
+      side: BorderSide(color: p.mu.withValues(alpha: .5), width: 1.5),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,

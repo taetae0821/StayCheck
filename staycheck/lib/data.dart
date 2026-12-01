@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'theme.dart';
 
@@ -24,16 +24,55 @@ extension VX on V {
   int get level => const {V.no: 0, V.pe: 1, V.co: 2, V.ok: 3}[this]!;
 }
 
-class Stay {
-  final String id, n, r, f, p;
-  final V v;
-  final int s;
-  const Stay(this.id, this.n, this.v, this.r, this.f, this.s, this.p);
+// ───────────────────────── CSV ─────────────────────────
+
+/// 따옴표("…")로 감싼 필드와 그 안의 쉼표·줄바꿈을 처리하는 CSV 파서.
+List<List<String>> parseCsv(String text) {
+  if (text.startsWith('﻿')) text = text.substring(1);
+  final rows = <List<String>>[];
+  var row = <String>[];
+  final f = StringBuffer();
+  var q = false;
+  for (var i = 0; i < text.length; i++) {
+    final c = text[i];
+    if (q) {
+      if (c == '"') {
+        if (i + 1 < text.length && text[i + 1] == '"') {
+          f.write('"');
+          i++;
+        } else {
+          q = false;
+        }
+      } else {
+        f.write(c);
+      }
+    } else if (c == '"') {
+      q = true;
+    } else if (c == ',') {
+      row.add(f.toString());
+      f.clear();
+    } else if (c == '\n' || c == '\r') {
+      if (c == '\r' && i + 1 < text.length && text[i + 1] == '\n') i++;
+      row.add(f.toString());
+      f.clear();
+      if (row.length > 1 || row.first.isNotEmpty) rows.add(row);
+      row = <String>[];
+    } else {
+      f.write(c);
+    }
+  }
+  if (f.isNotEmpty || row.isNotEmpty) {
+    row.add(f.toString());
+    rows.add(row);
+  }
+  return rows;
 }
 
+// ───────────────────────── 모델 ─────────────────────────
+
 class Room {
-  final String n, t, z, bd, p, am;
-  final int b, m;
+  final String n, t, z, bd, am;
+  final int b, m, price;
   final List<Color> pal;
   const Room({
     required this.n,
@@ -42,138 +81,304 @@ class Room {
     required this.bd,
     required this.b,
     required this.m,
-    required this.p,
+    required this.price,
     required this.am,
     required this.pal,
   });
+
+  String get p => won(price);
 }
 
-const stays = [
-  Stay('a', 'A펜션', V.ok, '동의서·신분증 사본 제출 시 입실 가능', '수영장 · 취사', 90, '75,000'),
-  Stay(
-    'd',
-    'D풀빌라',
-    V.co,
-    '보호자 전화 확인 필요 · 확인일 09.07',
-    '수영장 · 바비큐',
-    80,
-    '80,000',
-  ),
-  Stay('c', 'C펜션', V.pe, '답변 대기 중 · 카카오톡 문의', '수영장', 20, '70,000'),
-  Stay('b', 'B풀빌라', V.no, '보호자 동행 필수', '수영장', 0, '90,000'),
-];
+/// 숙소 운영자가 앱에서 저장한 청소년 숙박 정책.
+class StayPolicy {
+  final V v;
+  final String reason, facilities, summary, checked;
+  final int? price; // 운영자가 요금을 넣지 않으면 공공데이터 업태로 추정
+  final int fresh, docs, cancel;
+  final List<String> requiredDocs;
+  const StayPolicy({
+    required this.v,
+    required this.reason,
+    required this.summary,
+    required this.fresh,
+    required this.docs,
+    required this.cancel,
+    required this.checked,
+    this.facilities = '',
+    this.price,
+    this.requiredDocs = const [],
+  });
+}
+
+/// 운영자가 저장한 정책 (키: 공공데이터 사업장명).
+/// 공공데이터로 들어온 숙소는 처음엔 정책이 없어 모두 '추가 확인 필요'다.
+final Map<String, StayPolicy> policies = {};
+
+/// 숙소 한 곳: CSV(행정안전부 숙박업 인허가) 또는 관광공사 API에서 온 강릉 숙소.
+class Stay {
+  final String id; // 관리번호
+  final String n; // 사업장명
+  final String kind; // 업태구분명
+  final String status; // 영업상태명
+  final String road, jibun, rawTel;
+  final int western, korean; // 양실수, 한실수
+  final String licensed, modified; // 인허가일자, 최종수정시점
+  final double area; // 소재지면적(㎡)
+  final String source; // 'csv' 또는 'api'(CSV에 없어 관광공사에서 추가)
+
+  // 한국관광공사 TourAPI에서 채움
+  String? contentId, image, apiCat;
+  List<String>? photos;
+
+  Stay({
+    required this.id,
+    required this.n,
+    required this.kind,
+    required this.status,
+    required this.road,
+    required this.jibun,
+    required this.rawTel,
+    required this.western,
+    required this.korean,
+    required this.licensed,
+    required this.modified,
+    required this.area,
+    this.source = 'csv',
+  });
+
+  factory Stay.fromCsv(Map<String, String> r) => Stay(
+    id: r['관리번호'] ?? '',
+    n: (r['사업장명'] ?? '').trim(),
+    kind: (r['업태구분명'] ?? '').trim(),
+    status: (r['영업상태명'] ?? '').trim(),
+    road: (r['도로명주소'] ?? '').trim(),
+    jibun: (r['지번주소'] ?? '').trim(),
+    rawTel: (r['전화번호'] ?? '').trim(),
+    western: int.tryParse(r['양실수'] ?? '') ?? 0,
+    korean: int.tryParse(r['한실수'] ?? '') ?? 0,
+    licensed: r['인허가일자'] ?? '',
+    modified: r['최종수정시점'] ?? '',
+    area: double.tryParse((r['소재지면적'] ?? '').replaceAll(',', '')) ?? 0,
+  );
+
+  bool get open => status.startsWith('영업');
+  StayPolicy? get policy => policies[n];
+  int get roomCount => western + korean;
+
+  /// 판정: 운영자 정책이 있으면 그 값, 없으면 추가 확인 필요.
+  V get v => open ? (policy?.v ?? V.pe) : V.no;
+
+  /// 판정 사유
+  String get r =>
+      !open ? '폐업한 숙소예요' : policy?.reason ?? '운영자 정책 미등록 · 숙소에 직접 확인이 필요해요';
+
+  /// 시설·객실 태그
+  String get f {
+    if (policy != null && policy!.facilities.isNotEmpty) {
+      return policy!.facilities;
+    }
+    final t = [if (western > 0) '양실 $western', if (korean > 0) '한실 $korean'];
+    return t.isEmpty ? kind : t.join(' · ');
+  }
+
+  /// 앱에서 쓰는 숙소 유형
+  String get type {
+    final c = apiCat ?? '';
+    if (n.contains('풀빌라')) return '풀빌라';
+    if (n.contains('게스트') || c == 'B02011100') return '게스트하우스';
+    if (n.contains('펜션') || c == 'B02010700') return '펜션';
+    if (n.contains('호텔') || kind.contains('호텔') || c == 'B02010100') {
+      return '호텔';
+    }
+    if (kind.contains('콘도') || c == 'B02010500') return '리조트';
+    if (kind == '여관업' || kind == '여인숙업' || kind == '모텔' || c == 'B02010900') {
+      return '모텔·여관';
+    }
+    return '기타';
+  }
+
+  /// '강릉시 강문동' 처럼 짧은 위치.
+  String get loc {
+    if (jibun.isEmpty) {
+      // 도로명 주소의 '(강문동)' 같은 괄호 안 동 이름
+      final m = RegExp(r'\(([^,()]+?(?:동|읍|면|리))').firstMatch(road);
+      if (m != null) return '강릉시 ${m.group(1)}';
+    }
+    final src = jibun.isNotEmpty ? jibun : road;
+    final w = src.split(RegExp(r'\s+'));
+    final i = w.indexOf('강릉시');
+    if (i >= 0 && i + 1 < w.length) return '강릉시 ${w[i + 1]}';
+    return '강릉시';
+  }
+
+  /// 읍·면·동 (검색 지역)
+  String get dong => loc.replaceFirst('강릉시 ', '');
+
+  String get addr => road.isNotEmpty ? road : jibun;
+
+  /// 033-644-2277 형식
+  String get tel => fmtTel(rawTel);
+
+  /// 1박 요금 (정책이 있으면 운영자 입력값, 없으면 업태별 평균 추정).
+  int get price {
+    if (policy?.price != null) return policy!.price!;
+    final base = switch (kind) {
+      '관광호텔' => 120000,
+      '일반호텔' => 85000,
+      '휴양콘도미니엄업' => 110000,
+      '숙박업(생활)' => 70000,
+      '콘도미니엄' || '서비스드레지던스' => 100000,
+      '펜션' || '한옥' => 90000,
+      '모텔' => 55000,
+      '게스트하우스' || '유스호스텔' || '민박' || '홈스테이' => 40000,
+      '여관업' => 50000,
+      '여인숙업' => 35000,
+      _ => 60000,
+    };
+    return base + (id.hashCode.abs() % 5) * 5000;
+  }
+
+  String get p => won(price);
+  bool get priceEstimated => policy?.price == null;
+
+  /// 확인 점수 항목. 영업상태·인원은 공공데이터, 나머지는 운영자 정책.
+  List<(String, int)> get scores => [
+    ('영업상태', open ? 20 : 0),
+    ('정책 최신성', policy?.fresh ?? 0),
+    ('서류 명확성', policy?.docs ?? 0),
+    ('인원 적합성', roomCount > 0 ? 20 : 10),
+    ('취소조건', policy?.cancel ?? 0),
+  ];
+
+  int get s => scores.fold(0, (a, x) => a + x.$2);
+
+  /// 공공데이터의 양실·한실 수로 만든 객실 유형.
+  late final List<Room> rooms = _rooms();
+
+  List<Room> _rooms() {
+    final base = price;
+    final list = <Room>[
+      if (western > 0 || korean == 0)
+        Room(
+          n: western > 0 ? '양실 (침대)' : '스탠다드',
+          t: type == '풀빌라' ? 'pool' : 'bed',
+          z: '26㎡',
+          bd: '퀸 1 · 싱글 1',
+          b: 2,
+          m: 4,
+          price: base,
+          am: western > 0 ? '양실 $western실 · 에어컨 · 욕실' : '에어컨 · 욕실',
+          pal: const [Color(0xFFEEF3F8), Color(0xFFD2BD97), Color(0xFF4F7AA3)],
+        ),
+      if (korean > 0)
+        Room(
+          n: '한실 (온돌)',
+          t: 'ondol',
+          z: '33㎡',
+          bd: '온돌 침구 6채',
+          b: 4,
+          m: 6,
+          price: base + 15000,
+          am: '한실 $korean실 · 취사 · 에어컨',
+          pal: const [Color(0xFFF1E5D0), Color(0xFFCFA56A), Color(0xFF8A5A2B)],
+        ),
+    ];
+    return list;
+  }
+}
+
+String won(int v) =>
+    v.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
+
+String fmtTel(String t) {
+  final d = t.replaceAll(RegExp(r'\D'), '');
+  if (d.isEmpty ||
+      RegExp(r'^0+$').hasMatch(d.substring(3.clamp(0, d.length)))) {
+    return '';
+  }
+  if (d.startsWith('02')) {
+    return d.length == 10
+        ? '02-${d.substring(2, 6)}-${d.substring(6)}'
+        : '02-${d.substring(2, 5)}-${d.substring(5)}';
+  }
+  if (d.length == 11) {
+    return '${d.substring(0, 3)}-${d.substring(3, 7)}-${d.substring(7)}';
+  }
+  if (d.length == 10) {
+    return '${d.substring(0, 3)}-${d.substring(3, 6)}-${d.substring(6)}';
+  }
+  return d;
+}
+
+// ───────────────────────── 저장소 ─────────────────────────
+
+const csvAsset = 'assets/data/gangneung_lodging.csv';
+
+/// 공공데이터 CSV에서 읽은 숙소 전체.
+class StayDb {
+  static List<Stay> all = [];
+  static List<Stay> _open = [];
+
+  static Future<void> load([AssetBundle? bundle]) async {
+    if (all.isNotEmpty) return;
+    final text = await (bundle ?? rootBundle).loadString(csvAsset);
+    loadCsv(text);
+  }
+
+  static void loadCsv(String text) {
+    final rows = parseCsv(text);
+    final head = rows.first.map((h) => h.trim()).toList();
+    all = [
+      for (final r in rows.skip(1))
+        Stay.fromCsv({
+          for (var i = 0; i < head.length && i < r.length; i++) head[i]: r[i],
+        }),
+    ]..removeWhere((s) => s.n.isEmpty);
+    sort();
+  }
+
+  /// 정책 숙소 → 사진 있는 숙소 → 점수·객실 수 순.
+  static void sort() {
+    _open = all.where((s) => s.open).toList()
+      ..sort((a, b) {
+        int k(Stay s) => s.policy != null ? 0 : (s.image != null ? 1 : 2);
+        final c = k(a).compareTo(k(b));
+        if (c != 0) return c;
+        final d = b.s.compareTo(a.s);
+        if (d != 0) return d;
+        return b.roomCount.compareTo(a.roomCount);
+      });
+  }
+
+  static List<Stay> get open => _open;
+  static int get csvCount => all.where((s) => s.source == 'csv').length;
+  static int get apiCount => all.length - csvCount;
+  static int get closedCount => all.where((s) => !s.open).length;
+
+  /// 관광공사에서 추가한 숙소를 빼고 CSV 상태로 되돌린다.
+  static void resetApi() {
+    all.removeWhere((s) => s.source == 'api');
+    for (final s in all) {
+      s
+        ..contentId = null
+        ..image = null
+        ..apiCat = null
+        ..photos = null;
+    }
+    sort();
+  }
+}
+
+List<Stay> get stays => StayDb.open;
 
 Stay stayById(String id) => stays.firstWhere((s) => s.id == id);
+Stay? stayByName(String n) => stays.where((s) => s.n == n).firstOrNull;
 
-const loc = {'a': '가평군 청평면', 'd': '가평군 설악면', 'c': '가평군 가평읍', 'b': '가평군 북면'};
-const stayType = {'a': '펜션', 'd': '풀빌라', 'c': '펜션', 'b': '풀빌라'};
+/// 메인 추천 숙소
+const featuredName = '경포비치호텔';
 
-const rooms = <String, List<Room>>{
-  'a': [
-    Room(
-      n: '별채 온돌룸',
-      t: 'ondol',
-      z: '33㎡',
-      bd: '온돌 침구 6채',
-      b: 4,
-      m: 6,
-      p: '75,000',
-      am: '취사 · 바비큐 · 에어컨',
-      pal: [Color(0xFFF1E5D0), Color(0xFFCFA56A), Color(0xFF8A5A2B)],
-    ),
-    Room(
-      n: '복층 스위트',
-      t: 'loft',
-      z: '46㎡',
-      bd: '퀸 2 · 소파베드',
-      b: 4,
-      m: 6,
-      p: '98,000',
-      am: '취사 · 스파 욕조 · 테라스',
-      pal: [Color(0xFFE8EEF2), Color(0xFFB98D5E), Color(0xFF6E5A48)],
-    ),
-  ],
-  'd': [
-    Room(
-      n: '프라이빗 풀빌라',
-      t: 'pool',
-      z: '66㎡',
-      bd: '퀸 2 · 침구 2채',
-      b: 4,
-      m: 6,
-      p: '80,000',
-      am: '개인 수영장 · 바비큐 · 노래방',
-      pal: [Color(0xFFE6F3EE), Color(0xFFE9D9B8), Color(0xFF2F7F6F)],
-    ),
-    Room(
-      n: '가든 스위트',
-      t: 'bed',
-      z: '40㎡',
-      bd: '퀸 1 · 싱글 2',
-      b: 3,
-      m: 4,
-      p: '120,000',
-      am: '바비큐 · 정원 테라스',
-      pal: [Color(0xFFF2EEF7), Color(0xFFC9B79C), Color(0xFF7B6AA8)],
-    ),
-  ],
-  'c': [
-    Room(
-      n: '스탠다드 트윈',
-      t: 'bed',
-      z: '26㎡',
-      bd: '싱글 2',
-      b: 2,
-      m: 4,
-      p: '70,000',
-      am: '수영장 이용 · 취사',
-      pal: [Color(0xFFEEF3F8), Color(0xFFD2BD97), Color(0xFF4F7AA3)],
-    ),
-    Room(
-      n: '패밀리 온돌',
-      t: 'ondol',
-      z: '38㎡',
-      bd: '온돌 침구 6채',
-      b: 4,
-      m: 6,
-      p: '90,000',
-      am: '수영장 이용 · 취사',
-      pal: [Color(0xFFF3E9D8), Color(0xFFD2AB72), Color(0xFF9A6B3A)],
-    ),
-  ],
-  'b': [
-    Room(
-      n: '풀빌라 디럭스',
-      t: 'pool',
-      z: '72㎡',
-      bd: '퀸 2',
-      b: 4,
-      m: 6,
-      p: '90,000',
-      am: '개인 수영장 · 바비큐',
-      pal: [Color(0xFFE9F1F5), Color(0xFFE2D3B0), Color(0xFF0F3D3A)],
-    ),
-    Room(
-      n: '풀빌라 프리미엄',
-      t: 'pool',
-      z: '95㎡',
-      bd: '킹 1 · 퀸 1',
-      b: 4,
-      m: 8,
-      p: '130,000',
-      am: '개인 수영장 · 자쿠지',
-      pal: [Color(0xFFF1EFE9), Color(0xFFD9C9A3), Color(0xFF8A6A2F)],
-    ),
-  ],
-};
-
-const scoreBars = [
-  ('영업상태', 20),
-  ('정책 최신성', 10),
-  ('서류 명확성', 20),
-  ('인원 적합성', 20),
-  ('취소조건', 20),
-];
+/// 시연용 운영자 계정이 맡을 수 있는 숙소 (모두 강릉 공공데이터에 있는 숙소)
+const demoStayNames = [featuredName, '호텔야자 강릉역점', '스테이안목을담다', '씨윈드경포(Seawind)'];
 
 const inquiryQuestions = [
   '보호자 미동행 고등학생 숙박 가능 여부',
@@ -192,6 +397,15 @@ int ageOf(String v, [DateTime? now]) {
   var a = n.year - y;
   if (n.month < m || (n.month == m && n.day < d)) a--;
   return a;
+}
+
+/// 생년월일 앞 6자리(YYMMDD)로 만 나이 계산. 형식이 틀리면 -1.
+int ageOf6(String v, [DateTime? now]) {
+  if (!RegExp(r'^\d{6}$').hasMatch(v)) return -1;
+  final n = now ?? DateTime.now();
+  final yy = int.parse(v.substring(0, 2));
+  final century = yy > n.year % 100 ? 1900 : 2000;
+  return ageOf('${century + yy}${v.substring(2)}', n);
 }
 
 String fmtTime(int s) => '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';

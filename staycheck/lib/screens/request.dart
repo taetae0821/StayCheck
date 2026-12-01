@@ -5,6 +5,7 @@ import '../data.dart';
 import '../nav.dart';
 import '../state.dart';
 import '../theme.dart';
+import '../widgets/kit.dart';
 import '../widgets/ui.dart';
 
 const consentLink = 'https://stay.check/consent/Xy7k2';
@@ -70,8 +71,15 @@ class _ConsentRequestScreenState extends State<ConsentRequestScreen> {
   }
 }
 
-class StatusScreen extends StatelessWidget {
+class StatusScreen extends StatefulWidget {
   const StatusScreen({super.key});
+
+  @override
+  State<StatusScreen> createState() => _StatusScreenState();
+}
+
+class _StatusScreenState extends State<StatusScreen> {
+  bool copied = false;
 
   @override
   Widget build(BuildContext context) {
@@ -84,15 +92,16 @@ class StatusScreen extends StatelessWidget {
     };
     (V, String) done(bool b) => b ? (V.ok, '완료') : (V.pe, '대기');
     final items = [
-      ('링크 보내기', done(s.linkMade)),
-      ('보호자 본인확인', done(s.auth)),
-      ('동의서 제출', done(s.submitted)),
-      ('운영자 승인', (av, at)),
-      ('숙박 결제', done(s.paid)),
+      ('링크 보내기', done(s.linkMade), s.linkMade),
+      ('보호자 본인확인', done(s.auth), s.auth),
+      ('동의서 제출', done(s.submitted), s.submitted),
+      ('운영자 승인', (av, at), s.appr == 1),
+      ('숙박 결제', done(s.paid), s.paid),
     ];
+    final cur = items.indexWhere((x) => !x.$3);
 
     return AppPage(
-      top: TopBar('내 요청 · ${s.stay.n}'),
+      top: TopBar('내 요청', sub: s.stay.n),
       bottom: const RoleTabs('u', 't-status'),
       children: [
         if (s.appr == 2)
@@ -109,43 +118,93 @@ class StatusScreen extends StatelessWidget {
               ],
             ),
           )
+        else if (s.paid)
+          const DarkBanner('결제까지 모두 끝났어요', '입실 당일 필요 서류를 챙겨 주세요.')
         else if (s.appr == 1)
-          const DarkNote('운영자가 승인했어요', '이제 숙박 결제를 할 수 있어요.', big: true)
+          const DarkBanner('운영자가 승인했어요', '이제 숙박 결제를 할 수 있어요.')
+        else if (s.submitted)
+          const DarkBanner(
+            '운영자가 확인하고 있어요',
+            '승인되면 결제할 수 있어요.',
+            icon: Icons.hourglass_top,
+          )
         else
-          InfoBox.text('운영자가 승인하면 결제할 수 있어요.'),
-        for (var i = 0; i < items.length; i++)
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            decoration: BoxDecoration(
-              border: i == items.length - 1
-                  ? null
-                  : Border(bottom: BorderSide(color: p.bd)),
-            ),
+          InfoBox.text('보호자가 동의서를 내고 운영자가 승인하면 결제할 수 있어요.'),
+        CardBox(
+          margin: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: Column(
+            children: [
+              for (var i = 0; i < items.length; i++)
+                _Step(
+                  label: items[i].$1,
+                  pill: items[i].$2,
+                  state: items[i].$3 ? 2 : (i == cur ? 1 : 0),
+                  first: i == 0,
+                  last: i == items.length - 1,
+                ),
+            ],
+          ),
+        ),
+        if (s.linkMade)
+          CardBox(
+            margin: const EdgeInsets.only(top: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Row(
               children: [
                 Container(
-                  width: 26,
-                  height: 26,
-                  alignment: Alignment.center,
+                  width: 34,
+                  height: 34,
                   decoration: BoxDecoration(
-                    color: p.ac,
-                    borderRadius: BorderRadius.circular(9),
+                    color: p.ac.withValues(alpha: .45),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.link, size: 18, color: deep),
+                ),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '보호자 동의서 링크',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                        ),
+                      ),
+                      Muted('보낸 날부터 72시간 유효해요', size: 11),
+                    ],
+                  ),
+                ),
+                OutlinedButton(
+                  onPressed: () async {
+                    await Clipboard.setData(
+                      const ClipboardData(text: consentLink),
+                    );
+                    if (mounted) setState(() => copied = true);
+                  },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: p.tx,
+                    side: BorderSide(color: p.tx),
+                    minimumSize: const Size(60, 34),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                   child: Text(
-                    '${i + 1}',
+                    copied ? '복사됨' : '링크 복사',
                     style: const TextStyle(
-                      color: ink,
                       fontWeight: FontWeight.w800,
-                      fontSize: 13,
+                      fontSize: 12,
                     ),
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(child: Text(items[i].$1)),
-                VPill(items[i].$2.$1, items[i].$2.$2),
               ],
             ),
           ),
+        const SizedBox(height: 6),
         if (s.appr == 2)
           Btn(
             '동의서 다시 작성',
@@ -168,10 +227,116 @@ class StatusScreen extends StatelessWidget {
             s.paid ? '결제 완료' : '숙박 결제하기',
             onTap: s.appr == 1 && !s.paid ? () => go(context, 't-pay') : null,
           ),
-        Btn('내 문의 보기', secondary: true, onTap: () => go(context, 't-inq')),
-        Btn('새로고침', secondary: true, onTap: () => s.update()),
-        Btn('(시연) 보호자 화면 열기', secondary: true, onTap: () => go(context, 'g1')),
+        Center(
+          child: LinkBtn(
+            '진행 상태 새로고침',
+            icon: Icons.refresh,
+            onTap: () => s.update(),
+          ),
+        ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            LinkBtn(
+              '내 문의 보기',
+              icon: Icons.chat_bubble_outline,
+              onTap: () => go(context, 't-inq'),
+            ),
+            LinkBtn(
+              '(시연) 보호자 화면',
+              icon: Icons.open_in_new,
+              onTap: () => go(context, 'g1'),
+            ),
+          ],
+        ),
       ],
+    );
+  }
+}
+
+/// 진행 단계 한 줄: 동그라미(완료·현재·대기) + 세로선 + 이름 + 배지
+class _Step extends StatelessWidget {
+  final String label;
+  final (V, String) pill;
+  final int state; // 0 대기, 1 현재, 2 완료
+  final bool first, last;
+  const _Step({
+    required this.label,
+    required this.pill,
+    required this.state,
+    required this.first,
+    required this.last,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final line = p.mu.withValues(alpha: .35);
+    return IntrinsicHeight(
+      child: Row(
+        children: [
+          SizedBox(
+            width: 24,
+            child: Column(
+              children: [
+                Expanded(
+                  child: Container(
+                    width: 2,
+                    color: first ? Colors.transparent : line,
+                  ),
+                ),
+                Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    color: state == 2 ? p.pr : p.card,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: state == 0 ? line : p.pr,
+                      width: 2,
+                    ),
+                  ),
+                  child: switch (state) {
+                    2 => Icon(Icons.check, size: 14, color: p.onpr),
+                    1 => Center(
+                      child: Container(
+                        width: 7,
+                        height: 7,
+                        decoration: BoxDecoration(
+                          color: p.pr,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                    _ => null,
+                  },
+                ),
+                Expanded(
+                  child: Container(
+                    width: 2,
+                    color: last ? Colors.transparent : line,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: state == 0 ? FontWeight.w500 : FontWeight.w700,
+                  color: state == 0 ? p.mu : p.tx,
+                ),
+              ),
+            ),
+          ),
+          VPill(pill.$1, pill.$2),
+        ],
+      ),
     );
   }
 }

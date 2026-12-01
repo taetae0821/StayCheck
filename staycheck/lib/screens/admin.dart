@@ -71,6 +71,13 @@ class AdminHomeScreen extends StatelessWidget {
         ),
         Row(
           children: [
+            stat('정책 등록 숙소', '${policies.length}곳'),
+            const SizedBox(width: 8),
+            stat('공공데이터 폐업', '${StayDb.closedCount}곳'),
+          ],
+        ),
+        Row(
+          children: [
             stat('승인 대기', '${s.submitted && s.appr == 0 ? 1 : 0}건'),
             const SizedBox(width: 8),
             stat('답변 대기 문의', '$waiting건'),
@@ -115,16 +122,16 @@ class AdminHomeScreen extends StatelessWidget {
             ],
           ),
         ),
-        const H2('숙소 목록'),
+        const H2('숙소 목록 (상위 20곳)'),
         KVTable([
-          for (final x in stays)
+          for (final x in stays.take(20))
             (
               x.n,
               Row(
                 children: [
                   Expanded(
                     child: Text(
-                      '점수 ${x.s} · ${loc[x.id]}',
+                      '점수 ${x.s} · ${x.loc}',
                       style: const TextStyle(fontSize: 13),
                     ),
                   ),
@@ -146,7 +153,7 @@ class AdminAccountsScreen extends StatefulWidget {
 }
 
 class _AdminAccountsState extends State<AdminAccountsScreen> {
-  String name = '', email = '', stay = 'A펜션', pw = '', err = '', ok = '';
+  String name = '', email = '', stay = featuredName, pw = '', err = '', ok = '';
 
   @override
   Widget build(BuildContext context) {
@@ -223,7 +230,12 @@ class _AdminAccountsState extends State<AdminAccountsScreen> {
               Field(
                 '담당 숙소',
                 ChoiceGroup(
-                  options: [for (final x in stays) x.n],
+                  options: [
+                    for (final x in stays)
+                      if (stayByName(x.n) != null &&
+                          demoStayNames.contains(x.n))
+                        x.n,
+                  ],
                   isOn: (v) => stay == v,
                   onTap: (v) => setState(() => stay = v),
                 ),

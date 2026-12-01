@@ -1,11 +1,18 @@
 import 'package:flutter/material.dart';
 
+import 'data.dart';
 import 'nav.dart';
 import 'routes.dart';
 import 'state.dart';
 import 'theme.dart';
 
-void main() => runApp(StayCheckApp(state: AppState()));
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // 공공데이터 CSV(강릉시 숙박업)를 읽고, 관광공사 API로 사진을 붙인다.
+  await StayDb.load();
+  final state = AppState()..loadTour();
+  runApp(StayCheckApp(state: state));
+}
 
 class StayCheckApp extends StatelessWidget {
   final AppState state;

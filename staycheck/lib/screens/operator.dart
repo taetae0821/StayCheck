@@ -26,13 +26,48 @@ extension OpX on AppState {
   OpAccount? get opAccount =>
       accounts.where((a) => a.email == staff).firstOrNull;
 
-  /// 로그인한 운영자의 숙소 이름 (없으면 A펜션으로 시연).
-  String get opStay => opAccount?.stay ?? 'A펜션';
+  /// 로그인한 운영자의 숙소 이름 (없으면 추천 숙소로 시연).
+  String get opStay => opAccount?.stay ?? featuredName;
 
   bool get hasRequestForOp => submitted && stay.n == opStay;
   int get pendingRequests => hasRequestForOp && appr == 0 ? 1 : 0;
   int get pendingInquiries =>
       inquiries.where((x) => x.n == opStay && !x.answered).length;
+}
+
+/// 운영자 정책 저장: 이 숙소의 입실 판정이 바뀐다. 실패하면 오류 문구.
+String? savePolicy(AppState s) {
+  final pol = s.policy;
+  final b = int.tryParse(pol.base), m = int.tryParse(pol.max);
+  if (b == null || m == null || b < 1 || b > m) {
+    return '인원을 올바르게 입력해 주세요 (기준 ≤ 최대)';
+  }
+  final docs = pol.docs.join('·');
+  final (V v, String reason) = switch (pol.esc) {
+    '필수' => (V.no, '보호자 동행 필수'),
+    '조건부' => (
+      V.co,
+      docs.isEmpty ? '보호자 전화 확인 시 입실 가능' : '$docs 제출 시 조건부 입실 가능',
+    ),
+    _ => (V.ok, docs.isEmpty ? '보호자 미동행 입실 가능' : '$docs 제출 시 입실 가능'),
+  };
+  s.update(() {
+    policies[s.opStay] = StayPolicy(
+      v: v,
+      reason: reason,
+      summary:
+          '${pol.lvs.isEmpty ? '학생' : pol.lvs.join('·')}을 받아요. 기준 $b명 · 최대 $m명, '
+          '${pol.pay}예요. 취소·환불 규정은 결제 전에 꼭 확인해 주세요.',
+      fresh: 20,
+      docs: pol.docs.isEmpty ? 10 : 20,
+      cancel: pol.pay == '전액 선결제' ? 20 : 10,
+      checked: '11.19',
+      requiredDocs: pol.docs,
+    );
+    StayDb.sort();
+    s.policySaved = '저장했어요 · 확인일 11.19 · 앱 표시: ${v.label}';
+  });
+  return null;
 }
 
 class StaffLoginScreen extends StatefulWidget {
@@ -43,7 +78,7 @@ class StaffLoginScreen extends StatefulWidget {
 }
 
 class _StaffLoginScreenState extends State<StaffLoginScreen> {
-  String email = 'pension-a@mail.com', pw = '1234', err = '';
+  String email = 'gyeongpo@mail.com', pw = '1234', err = '';
 
   @override
   Widget build(BuildContext context) {
@@ -92,7 +127,7 @@ class _StaffLoginScreenState extends State<StaffLoginScreen> {
               : null,
         ),
         const Muted(
-          '시연 계정\n운영자: pension-a@mail.com / 1234\n관리자: $adminEmail / $adminPw',
+          '시연 계정\n운영자: gyeongpo@mail.com / 1234\n관리자: $adminEmail / $adminPw',
           align: TextAlign.center,
         ),
       ],
@@ -147,7 +182,7 @@ class OpHomeScreen extends StatelessWidget {
     final s = context.s;
     final p = context.pal;
     final pol = s.policy;
-    final st = stays.firstWhere((x) => x.n == s.opStay);
+    final st = stayByName(s.opStay) ?? stays.first;
     return AppPage(
       top: TopBar('내 숙소 · ${s.opStay}'),
       bottom: const RoleTabs('o', 'op-home'),
@@ -175,7 +210,7 @@ class OpHomeScreen extends StatelessWidget {
                       st.n,
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
-                    Muted(loc[st.id]!),
+                    Muted(st.addr),
                   ],
                 ),
               ),
@@ -262,17 +297,12 @@ class OpHomeScreen extends StatelessWidget {
         Btn(
           '정책 저장',
           onTap: () {
-            final b = int.tryParse(s.policy.base),
-                m = int.tryParse(s.policy.max);
-            s.update(() {
-              s.policySaved = (b == null || m == null || b > m || b < 1)
-                  ? ''
-                  : '저장했어요 · 확인일 11.19';
-            });
-            if (s.policySaved.isEmpty) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('인원을 올바르게 입력해 주세요 (기준 ≤ 최대)')),
-              );
+            final err = savePolicy(s);
+            if (err != null) {
+              s.update(() => s.policySaved = '');
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(SnackBar(content: Text(err)));
             }
           },
         ),

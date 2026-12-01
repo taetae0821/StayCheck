@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 import '../data.dart';
 import '../nav.dart';
 import '../state.dart';
-import 'art.dart';
+import 'kit.dart';
 import 'ui.dart';
 
-/// 숙소 목록 한 줄 (목업 sr()).
+/// 숙소 목록 한 줄: 사진 · 이름 · 판정 · 위치 · 태그 · 요금.
 class StayRow extends StatelessWidget {
   final Stay stay;
   const StayRow(this.stay, {super.key});
@@ -15,33 +15,35 @@ class StayRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.pal;
     final s = context.s;
-    final r0 = rooms[stay.id]![0];
     return Opacity(
       opacity: stay.v == V.no ? .7 : 1,
-      child: CardBox(
-        margin: const EdgeInsets.symmetric(vertical: 10),
-        padding: const EdgeInsets.all(10),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
         onTap: () {
           s.update(() => s.cur = stay.id);
           go(context, 'detail');
         },
-        child: IntrinsicHeight(
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: p.bd)),
+          ),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SizedBox(
-                width: 92,
-                height: 96,
+                width: 76,
+                height: 76,
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(12),
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      RoomArt(r0),
+                      StayPhoto(stay),
                       Positioned(
-                        left: 6,
-                        top: 6,
-                        child: HeartBtn(stay.id, size: 26),
+                        left: 4,
+                        top: 4,
+                        child: HeartBtn(stay.id, size: 24),
                       ),
                     ],
                   ),
@@ -58,53 +60,68 @@ class StayRow extends StatelessWidget {
                         Expanded(
                           child: Text(
                             stay.n,
-                            style: const TextStyle(fontWeight: FontWeight.w700),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 14.5,
+                            ),
                           ),
                         ),
+                        const SizedBox(width: 6),
                         VPill(stay.v),
                       ],
                     ),
-                    const SizedBox(height: 3),
-                    Muted(loc[stay.id]!),
-                    const SizedBox(height: 3),
-                    Wrap(
-                      spacing: 4,
-                      runSpacing: 4,
+                    const SizedBox(height: 2),
+                    IconText(Icons.place_outlined, stay.loc, size: 12),
+                    const SizedBox(height: 5),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        for (final t in stay.f.split(' · '))
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7),
-                            decoration: BoxDecoration(
-                              color: p.bg,
-                              border: Border.all(color: p.bd),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              t,
-                              style: TextStyle(fontSize: 11, color: p.mu),
-                            ),
+                        Expanded(
+                          child: Wrap(
+                            spacing: 4,
+                            runSpacing: 4,
+                            children: [
+                              for (final t in stay.f.split(' · '))
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 1,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: p.mu.withValues(alpha: .08),
+                                    borderRadius: BorderRadius.circular(5),
+                                  ),
+                                  child: Text(
+                                    t,
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      color: p.mu,
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
-                      ],
-                    ),
-                    const Spacer(),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: '1박 ',
-                              style: TextStyle(fontSize: 13, color: p.mu),
-                            ),
-                            TextSpan(
-                              text: '${stay.p}원',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
                         ),
-                      ),
+                        Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(
+                                text: '1박 ',
+                                style: TextStyle(fontSize: 11, color: p.mu),
+                              ),
+                              TextSpan(
+                                text: '${stay.p}원',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 15,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),

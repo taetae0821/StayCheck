@@ -3,12 +3,14 @@ import 'package:flutter/material.dart';
 import '../data.dart';
 import '../nav.dart';
 import '../state.dart';
+import '../theme.dart';
+import '../widgets/kit.dart';
 import '../widgets/ui.dart';
 
 /// 보호자 동의서 작성 흐름 (g1 ~ g6).
 /// 목업 원본의 이 부분은 전달받지 못해, 목업 상태값(mn, mb, gn, tel, tm, tries, file, sg …)을
 /// 근거로 화면을 구성했다.
-const guardSteps = ['요청 확인', '학생·보호자 정보', '동의 항목', '휴대폰 본인확인', '서류·서명'];
+const guardSteps = ['요청 확인', '학생·보호자 정보', '동의 항목', '본인확인과 서류', '서명'];
 
 /// 시연용 인증번호
 const demoCode = '123456';
@@ -34,7 +36,11 @@ class _GuardPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AppPage(
-    top: TopBar('보호자 동의서', back: back),
+    top: TopBar(
+      '보호자 동의서',
+      back: back,
+      trailing: Muted('$step / ${guardSteps.length}', size: 13),
+    ),
     header: StepBar(step, guardSteps),
     bottom: bottom,
     children: children,
@@ -68,7 +74,7 @@ class GuardIntroScreen extends StatelessWidget {
           child: KVTable([
             ('요청자', '이○○ (학생)'),
             ('숙소', '${s.stay.n} · ${s.room.n}'),
-            ('주소', loc[s.cur]!),
+            ('주소', s.stay.addr),
             ('일정', '11.21 ~ 11.22 (1박)'),
             ('인원', '${s.ppl}명 · 보호자 미동행'),
           ]),
@@ -213,15 +219,15 @@ class GuardAgreeScreen extends StatelessWidget {
   }
 }
 
-// ── g4 휴대폰 본인확인 ──
+// ── g4 본인확인과 서류 ──
 class GuardAuthScreen extends StatelessWidget {
   const GuardAuthScreen({super.key});
 
   static String? birthError(AppState s) {
     if (s.guardBirth.isEmpty) return null;
-    final a = ageOf(s.guardBirth);
-    if (a < 0) return '생년월일 8자리를 입력해 주세요';
-    if (a < 19) return '보호자는 만 19세 이상이어야 해요';
+    final a = ageOf6(s.guardBirth);
+    if (a < 0) return '생년월일 앞 6자리를 입력해 주세요 (예: 900101)';
+    if (a < 19) return '만 19세 미만은 보호자로 본인확인을 할 수 없어요';
     return null;
   }
 
@@ -229,6 +235,8 @@ class GuardAuthScreen extends StatelessWidget {
       s.guardBirth.isNotEmpty &&
       birthError(s) == null &&
       RegExp(r'^01\d{8,9}$').hasMatch(s.guardHp);
+
+  static bool valid(AppState s) => s.auth && s.file.isNotEmpty;
 
   static void send(AppState s) => s.update(() {
     s.authPhase = 1;
@@ -264,71 +272,58 @@ class GuardAuthScreen extends StatelessWidget {
     return _GuardPage(
       step: 4,
       back: 'g3',
-      bottom: _next(context, '다음', s.auth ? () => go(context, 'g5') : null),
+      bottom: _next(context, '다음', valid(s) ? () => go(context, 'g5') : null),
       children: [
-        const H1('휴대폰으로\n본인확인 해 주세요'),
-        Muted(
-          '${s.gName.isEmpty ? '보호자' : s.gName} 님 명의의 휴대폰이어야 해요.',
-          size: 15,
+        const _Title('본인확인과 서류', '보호자 본인이 맞는지 확인해요.'),
+        const Label('통신사'),
+        Segmented(
+          options: const ['SKT', 'KT', 'LGU+', '알뜰폰'],
+          value: s.tel,
+          onChanged: s.auth ? (_) {} : (v) => s.update(() => s.tel = v),
         ),
-        if (s.auth)
-          InfoBox(
-            color: p.ok,
-            child: const Text(
-              '본인확인을 마쳤어요',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-          )
-        else ...[
-          Field(
-            '통신사',
-            ChoiceGroup(
-              options: const ['SKT', 'KT', 'LG U+', '알뜰폰'],
-              isOn: (v) => s.tel == v,
-              onTap: (v) => s.update(() => s.tel = v),
-            ),
-          ),
-          Field(
-            '생년월일 (8자리)',
-            TextIn(
+        GroupCard(
+          margin: const EdgeInsets.only(top: 12),
+          children: [
+            _KvInput(
+              '생년월일 앞 6자리',
               value: s.guardBirth,
+              hint: '900101',
+              max: 6,
+              enabled: !s.auth,
               keyboard: TextInputType.number,
-              maxLength: 8,
-              hint: '19800101',
               onChanged: (v) => s.update(() => s.guardBirth = v),
             ),
-          ),
-          if (bErr != null) InfoBox.text(bErr, color: p.no),
-          Field(
-            '휴대폰 번호',
-            TextIn(
+            _KvInput(
+              '휴대폰 번호',
               value: s.guardHp,
-              keyboard: TextInputType.phone,
-              maxLength: 11,
               hint: '01012345678',
+              max: 11,
+              enabled: !s.auth,
+              keyboard: TextInputType.phone,
               onChanged: (v) => s.update(() => s.guardHp = v),
             ),
-          ),
+          ],
+        ),
+        if (bErr != null) InfoBox.text(bErr, color: p.no),
+        if (s.auth)
+          _OkBox('휴대폰 본인확인이 완료됐어요')
+        else ...[
           Btn(
             s.authPhase == 0 ? '인증번호 받기' : '인증번호 다시 받기',
             secondary: s.authPhase == 1,
             onTap: canSend(s) ? () => send(s) : null,
           ),
           if (s.authPhase == 1) ...[
-            Field(
-              '인증번호 6자리',
-              Row(
-                children: [
-                  Expanded(
-                    child: TextIn(
-                      value: s.code,
-                      keyboard: TextInputType.number,
-                      maxLength: 6,
-                      onChanged: (v) => s.update(() => s.code = v),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
+            GroupCard(
+              margin: EdgeInsets.zero,
+              children: [
+                _KvInput(
+                  '인증번호 6자리',
+                  value: s.code,
+                  max: 6,
+                  keyboard: TextInputType.number,
+                  onChanged: (v) => s.update(() => s.code = v),
+                  trailing: Text(
                     fmtTime(s.timeLeft.clamp(0, 999)),
                     key: const Key('timer'),
                     style: TextStyle(
@@ -337,8 +332,8 @@ class GuardAuthScreen extends StatelessWidget {
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
             if (expired)
               InfoBox.text('입력 시간이 지났어요. 인증번호를 다시 받아 주세요.', color: p.no)
@@ -347,7 +342,10 @@ class GuardAuthScreen extends StatelessWidget {
             else if (s.authMsg.isNotEmpty)
               InfoBox.text(s.authMsg, color: p.no)
             else
-              const Muted('시연: 인증번호는 $demoCode 이에요'),
+              const Padding(
+                padding: EdgeInsets.only(top: 6),
+                child: Muted('시연: 인증번호는 $demoCode 이에요', size: 12),
+              ),
             Btn(
               '확인',
               onTap: s.code.length == 6 && !expired && !locked
@@ -356,12 +354,238 @@ class GuardAuthScreen extends StatelessWidget {
             ),
           ],
         ],
+        const Label('가족관계증명서'),
+        if (s.file.isEmpty)
+          InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => s.update(() {
+              s.file = '가족관계증명서.pdf';
+              s.fileChecked = true;
+            }),
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: p.card,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: p.bd, width: 1.5),
+              ),
+              child: Column(
+                children: [
+                  Icon(Icons.upload_file, color: p.mu),
+                  const SizedBox(height: 4),
+                  const Muted('눌러서 파일 올리기 (PDF·JPG)'),
+                  const Muted('시연: 예시 파일이 첨부돼요', size: 11),
+                ],
+              ),
+            ),
+          )
+        else
+          CardBox(
+            margin: EdgeInsets.zero,
+            padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
+            child: Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: p.ac.withValues(alpha: .45),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.description_outlined,
+                    size: 18,
+                    color: deep,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        s.file,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                        ),
+                      ),
+                      const Muted('최근 3개월 이내 발급분', size: 11),
+                    ],
+                  ),
+                ),
+                Text(
+                  '업로드 완료',
+                  style: TextStyle(
+                    color: p.ok,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12,
+                  ),
+                ),
+                IconButton(
+                  tooltip: '파일 삭제',
+                  onPressed: () => s.update(() {
+                    s.file = '';
+                    s.fileChecked = false;
+                  }),
+                  icon: Icon(Icons.close, size: 18, color: p.mu),
+                ),
+              ],
+            ),
+          ),
+        if (s.fileChecked)
+          InfoBox.text(
+            'AI 서류 확인: 보호자 이름(${s.gName.isEmpty ? '보호자' : s.gName})과 관계(${s.gRel})가 서류와 일치해요. 운영자가 한 번 더 확인해요.',
+            color: p.ok,
+          ),
+        const Padding(
+          padding: EdgeInsets.only(top: 10),
+          child: Muted('만 19세 미만은 보호자로 본인확인을 할 수 없어요.', size: 12),
+        ),
       ],
     );
   }
 }
 
-// ── g5 서류 · 서명 ──
+class _Title extends StatelessWidget {
+  final String title, sub;
+  const _Title(this.title, this.sub);
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        title,
+        style: const TextStyle(
+          fontSize: 22,
+          fontWeight: FontWeight.w900,
+          letterSpacing: -.6,
+        ),
+      ),
+      const SizedBox(height: 2),
+      Muted(sub, size: 13),
+    ],
+  );
+}
+
+class _OkBox extends StatelessWidget {
+  final String text;
+  const _OkBox(this.text);
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: p.ok.withValues(alpha: .12),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.verified_user_outlined, size: 18, color: p.ok),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                color: p.ok,
+                fontWeight: FontWeight.w800,
+                fontSize: 13,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 왼쪽 라벨 · 오른쪽 굵은 입력 한 줄
+class _KvInput extends StatefulWidget {
+  final String label, value;
+  final String? hint;
+  final int max;
+  final bool enabled;
+  final TextInputType? keyboard;
+  final ValueChanged<String> onChanged;
+  final Widget? trailing;
+  const _KvInput(
+    this.label, {
+    required this.value,
+    required this.onChanged,
+    required this.max,
+    this.hint,
+    this.enabled = true,
+    this.keyboard,
+    this.trailing,
+  });
+
+  @override
+  State<_KvInput> createState() => _KvInputState();
+}
+
+class _KvInputState extends State<_KvInput> {
+  late final c = TextEditingController(text: widget.value);
+
+  @override
+  void didUpdateWidget(_KvInput old) {
+    super.didUpdateWidget(old);
+    if (widget.value != c.text) c.text = widget.value;
+  }
+
+  @override
+  void dispose() {
+    c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      child: Row(
+        children: [
+          Text(widget.label, style: TextStyle(color: p.mu, fontSize: 13)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: TextField(
+              controller: c,
+              enabled: widget.enabled,
+              onChanged: widget.onChanged,
+              keyboardType: widget.keyboard,
+              maxLength: widget.max,
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                color: p.tx,
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+              ),
+              decoration: InputDecoration(
+                hintText: widget.hint,
+                counterText: '',
+                semanticCounterText: widget.label,
+                filled: false,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                disabledBorder: InputBorder.none,
+                contentPadding: const EdgeInsets.symmetric(vertical: 12),
+              ),
+            ),
+          ),
+          if (widget.trailing != null) ...[
+            const SizedBox(width: 10),
+            widget.trailing!,
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+// ── g5 서명 ──
 class GuardDocsScreen extends StatelessWidget {
   const GuardDocsScreen({super.key});
 
@@ -371,7 +595,6 @@ class GuardDocsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.s;
-    final p = context.pal;
     return _GuardPage(
       step: 5,
       back: 'g4',
@@ -389,59 +612,21 @@ class GuardDocsScreen extends StatelessWidget {
             : null,
       ),
       children: [
-        const H2('가족관계증명서', margin: EdgeInsets.only(bottom: 10)),
-        const Muted('최근 3개월 안에 발급한 서류를 올려 주세요. 주민등록번호 뒷자리는 가려 주세요.'),
-        const SizedBox(height: 10),
-        if (s.file.isEmpty)
-          InkWell(
-            borderRadius: BorderRadius.circular(14),
-            onTap: () => s.update(() {
-              s.file = '가족관계증명서_20261119.pdf';
-              s.fileChecked = true;
-            }),
-            child: Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: p.bd, width: 2),
-              ),
-              child: Column(
-                children: [
-                  Icon(Icons.upload_file, color: p.mu),
-                  const SizedBox(height: 4),
-                  const Muted('눌러서 파일 올리기 (PDF·JPG)'),
-                  const Muted('시연: 예시 파일이 첨부돼요', size: 12),
-                ],
-              ),
-            ),
-          )
-        else
-          CardBox(
-            margin: EdgeInsets.zero,
-            child: Row(
-              children: [
-                Icon(Icons.description_outlined, color: p.pr),
-                const SizedBox(width: 10),
-                Expanded(child: Text(s.file)),
-                TextButton(
-                  onPressed: () => s.update(() {
-                    s.file = '';
-                    s.fileChecked = false;
-                  }),
-                  child: Text('삭제', style: TextStyle(color: p.no)),
-                ),
-              ],
-            ),
-          ),
-        if (s.fileChecked)
-          InfoBox.text(
-            'AI 서류 확인: 보호자 이름(${s.gName.isEmpty ? '보호자' : s.gName})과 관계(${s.gRel})가 서류와 일치해요. 운영자가 한 번 더 확인해요.',
-            color: p.ok,
-          ),
-        const H2('서명'),
+        const _Title('서명', '아래 칸에 보호자 서명을 해 주세요.'),
+        const SizedBox(height: 12),
+        CardBox(
+          margin: EdgeInsets.zero,
+          child: KVTable([
+            ('숙소', '${s.stay.n} · ${s.room.n}'),
+            ('학생', s.stName.isEmpty ? '이○○' : s.stName),
+            ('보호자', '${s.gName.isEmpty ? '보호자' : s.gName} (${s.gRel})'),
+            ('본인확인', s.auth ? '${s.tel} 휴대폰 인증 완료' : '미완료'),
+            ('서류', s.file.isEmpty ? '없음' : s.file),
+          ]),
+        ),
         Row(
           children: [
-            const Expanded(child: Muted('아래 칸에 서명해 주세요')),
+            const Expanded(child: Label('서명')),
             TextButton(
               onPressed: () => s.update(() => s.sign = []),
               child: const Text('지우기'),

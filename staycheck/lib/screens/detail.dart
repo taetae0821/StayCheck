@@ -4,44 +4,43 @@ import '../data.dart';
 import '../nav.dart';
 import '../state.dart';
 import '../widgets/art.dart';
+import '../widgets/kit.dart';
 import '../widgets/ui.dart';
 
 class DetailScreen extends StatelessWidget {
   const DetailScreen({super.key});
 
   static const _vt = {
-    V.ok: '입실 가능해요',
-    V.co: '조건부로 입실할 수 있어요',
+    V.ok: '확인 조건을 모두 통과했어요',
+    V.co: '조건을 지키면 입실할 수 있어요',
     V.pe: '숙소에 추가 확인이 필요해요',
-    V.no: '이용할 수 없어요',
+    V.no: '이 조건으로는 이용할 수 없어요',
   };
-  static const _steps = ['이용 불가', '추가 확인', '조건부 가능', '확인 완료'];
 
   @override
   Widget build(BuildContext context) {
     final s = context.s;
     final p = context.pal;
-    final st = s.stay, r = s.room, isA = st.id == 'a', v = st.v;
-    final vc = v.color(p);
+    final st = s.stay, r = s.room;
     final can = s.canBook;
+    final pol = st.policy;
 
     return Scaffold(
       body: Column(
         children: [
           Expanded(
             child: SingleChildScrollView(
-              padding: EdgeInsets.zero,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _Gallery(room: r),
+                  _Gallery(stay: st),
                   Transform.translate(
-                    offset: const Offset(0, -22),
+                    offset: const Offset(0, -20),
                     child: Container(
                       decoration: BoxDecoration(
                         color: p.bg,
                         borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(24),
+                          top: Radius.circular(22),
                         ),
                       ),
                       padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
@@ -49,188 +48,53 @@ class DetailScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Row(
+                            crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
                               Expanded(
                                 child: Text(
                                   st.n,
                                   style: const TextStyle(
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.w700,
+                                    fontSize: 23,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: -.6,
                                   ),
                                 ),
                               ),
-                              Text(
-                                '${s.price}원~',
-                                style: const TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w700,
-                                ),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Muted(
+                                    st.priceEstimated ? '1박 · 예상' : '1박',
+                                    size: 11,
+                                  ),
+                                  Text(
+                                    '${s.price}원~',
+                                    style: const TextStyle(
+                                      fontSize: 19,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
-                          Muted('${loc[st.id]} · ${st.f}'),
-                          // 판정 카드 (.vc)
-                          CardBox(
-                            margin: const EdgeInsets.symmetric(vertical: 14),
-                            radius: 20,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Row(
-                                  children: [
-                                    Container(
-                                      width: 44,
-                                      height: 44,
-                                      decoration: BoxDecoration(
-                                        color: vc,
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: Icon(switch (v) {
-                                        V.no => Icons.close,
-                                        V.ok => Icons.check,
-                                        _ => Icons.priority_high,
-                                      }, color: p.dark ? p.bg : Colors.white),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            v.label,
-                                            style: const TextStyle(
-                                              fontSize: 17,
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                          Muted(_vt[v]!),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 14),
-                                Row(
-                                  children: [
-                                    for (var i = 0; i < 4; i++) ...[
-                                      if (i > 0) const SizedBox(width: 4),
-                                      Expanded(
-                                        child: Container(
-                                          height: 6,
-                                          decoration: BoxDecoration(
-                                            color: i <= v.level ? vc : p.bd,
-                                            borderRadius: BorderRadius.circular(
-                                              3,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                                const SizedBox(height: 6),
-                                Row(
-                                  children: [
-                                    for (var i = 0; i < 4; i++)
-                                      Expanded(
-                                        child: Text(
-                                          _steps[i],
-                                          textAlign: TextAlign.center,
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            color: i == v.level ? p.tx : p.mu,
-                                            fontWeight: i == v.level
-                                                ? FontWeight.w700
-                                                : FontWeight.w400,
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                                const SizedBox(height: 10),
-                                Muted(st.r),
-                              ],
-                            ),
+                          const SizedBox(height: 4),
+                          IconText(
+                            Icons.place_outlined,
+                            '${st.loc} · ${st.f}',
+                            size: 12,
                           ),
-                          // 확인 점수
-                          CardBox(
-                            margin: EdgeInsets.zero,
-                            child: Column(
-                              children: [
-                                Row(
-                                  children: [
-                                    const Expanded(
-                                      child: Text(
-                                        '확인 점수',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ),
-                                    Text(
-                                      '${st.s}',
-                                      style: const TextStyle(
-                                        fontSize: 22,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    const Muted(' / 100'),
-                                  ],
-                                ),
-                                if (isA) ...[
-                                  const SizedBox(height: 6),
-                                  for (final (k, n) in scoreBars)
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 5,
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          SizedBox(
-                                            width: 76,
-                                            child: Text(
-                                              k,
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                color: p.mu,
-                                              ),
-                                            ),
-                                          ),
-                                          Expanded(
-                                            child: ClipRRect(
-                                              borderRadius:
-                                                  BorderRadius.circular(4),
-                                              child: LinearProgressIndicator(
-                                                value: n / 20,
-                                                minHeight: 8,
-                                                color: p.pr,
-                                                backgroundColor: p.bd,
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Text(
-                                            '$n',
-                                            style: const TextStyle(
-                                              fontSize: 12,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                ],
-                              ],
-                            ),
-                          ),
-                          DarkNote(
+                          _VerdictCard(st: st, sub: _vt[st.v]!),
+                          _ScoreCard(st: st),
+                          AiNote(
                             'AI 요약',
-                            isA
-                                ? '고등학생은 최대 6명까지 가능하고 전액 선결제예요. 취소·환불 규정은 결제 전에 꼭 확인하세요.'
-                                : st.r,
+                            pol?.summary ??
+                                '공공데이터 기준 영업 중인 ${st.kind}예요'
+                                    '${st.licensed.isEmpty ? '' : ' (인허가 ${st.licensed.replaceAll('-', '.')})'}. '
+                                    '청소년 숙박 정책은 아직 등록되지 않았어요. AI 문의로 숙소에 먼저 확인해 보세요.',
                           ),
                           const H2('객실 선택'),
-                          for (var i = 0; i < rooms[st.id]!.length; i++)
+                          for (var i = 0; i < st.rooms.length; i++)
                             _RoomOption(index: i),
                           const H2('객실 정보'),
                           KVTable([
@@ -246,12 +110,38 @@ class DetailScreen extends StatelessWidget {
                               '선택한 객실은 최대 ${r.m}명까지예요. 다른 객실을 골라 주세요.',
                               color: p.no,
                             ),
-                          if (isA) ...[
+                          if (pol != null && pol.requiredDocs.isNotEmpty) ...[
                             const H2('필요 서류'),
-                            const Text('· 보호자 동의서 (양식 자유)\n· 신분증 사본'),
-                            const H2('인원 · 결제'),
-                            Text('기준 ${r.b}명 / 최대 ${r.m}명 (선택한 객실)\n전액 선결제'),
+                            Text(
+                              pol.requiredDocs.map((d) => '· $d').join('\n'),
+                            ),
                           ],
+                          const H2('공공데이터 정보'),
+                          KVTable([
+                            ('업태', st.kind),
+                            ('영업상태', st.status),
+                            if (st.licensed.isNotEmpty)
+                              ('인허가일', st.licensed.replaceAll('-', '.')),
+                            ('객실 수', '양실 ${st.western} · 한실 ${st.korean}'),
+                            ('주소', st.addr),
+                            if (st.tel.isNotEmpty) ('전화', st.tel),
+                            if (st.modified.length >= 10)
+                              (
+                                '기준일',
+                                st.modified
+                                    .substring(0, 10)
+                                    .replaceAll('-', '.'),
+                              ),
+                          ]),
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Muted(
+                              st.source == 'csv'
+                                  ? '출처: CSV · 행정안전부 숙박업 인허가 정보'
+                                  : '출처: 공공데이터포털 한국관광공사 TourAPI (CSV에 없는 숙소)',
+                              size: 11,
+                            ),
+                          ),
                           CardBox(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -261,10 +151,9 @@ class DetailScreen extends StatelessWidget {
                                   '${s.price}원',
                                   style: const TextStyle(
                                     fontSize: 22,
-                                    fontWeight: FontWeight.w700,
+                                    fontWeight: FontWeight.w800,
                                   ),
                                 ),
-                                const Muted('전화 010-0000-0000'),
                                 Btn(
                                   '결제 전 확인하기',
                                   secondary: true,
@@ -288,6 +177,7 @@ class DetailScreen extends StatelessWidget {
               Expanded(
                 child: Btn(
                   'AI 문의',
+                  icon: Icons.auto_awesome,
                   secondary: true,
                   margin: EdgeInsets.zero,
                   onTap: () => go(context, 'inquiry'),
@@ -310,6 +200,199 @@ class DetailScreen extends StatelessWidget {
   }
 }
 
+/// 판정 카드: 큰 아이콘 + 4단계 막대 + 판정 사유
+class _VerdictCard extends StatelessWidget {
+  final Stay st;
+  final String sub;
+  const _VerdictCard({required this.st, required this.sub});
+
+  static const _steps = [V.no, V.pe, V.co, V.ok];
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final v = st.v, vc = v.color(p);
+    return CardBox(
+      margin: const EdgeInsets.only(top: 16, bottom: 10),
+      radius: 18,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(color: vc, shape: BoxShape.circle),
+                child: Icon(switch (v) {
+                  V.no => Icons.close,
+                  V.ok => Icons.check,
+                  _ => Icons.priority_high,
+                }, color: p.dark ? p.bg : Colors.white),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      v.label,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                        color: vc,
+                      ),
+                    ),
+                    Muted(sub, size: 12),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              for (var i = 0; i < 4; i++) ...[
+                if (i > 0) const SizedBox(width: 4),
+                Expanded(
+                  child: Container(
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: _steps[i]
+                          .color(p)
+                          .withValues(alpha: _steps[i] == v ? 1 : .28),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 5),
+          Row(
+            children: [
+              for (final x in _steps)
+                Expanded(
+                  child: Text(
+                    x.label,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      color: x == v ? x.color(p) : p.mu,
+                      fontWeight: x == v ? FontWeight.w800 : FontWeight.w400,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(
+              color: p.mu.withValues(alpha: .08),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: '판정 사유  ',
+                    style: TextStyle(color: p.ok, fontWeight: FontWeight.w800),
+                  ),
+                  TextSpan(text: st.r),
+                ],
+              ),
+              style: const TextStyle(fontSize: 12.5),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ScoreCard extends StatelessWidget {
+  final Stay st;
+  const _ScoreCard({required this.st});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return CardBox(
+      margin: EdgeInsets.zero,
+      radius: 18,
+      child: Column(
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              const Expanded(
+                child: Text(
+                  '확인 점수',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ),
+              Text(
+                '${st.s}',
+                style: const TextStyle(
+                  fontSize: 24,
+                  height: 1,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const Muted(' / 100', size: 12),
+            ],
+          ),
+          const SizedBox(height: 8),
+          for (final (k, n) in st.scores)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 72,
+                    child: Text(k, style: TextStyle(fontSize: 12, color: p.mu)),
+                  ),
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: n / 20,
+                        minHeight: 7,
+                        color: p.pr,
+                        backgroundColor: p.mu.withValues(alpha: .12),
+                      ),
+                    ),
+                  ),
+                  SizedBox(
+                    width: 28,
+                    child: Text(
+                      '$n',
+                      textAlign: TextAlign.right,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Muted(
+              st.policy == null
+                  ? '영업상태·인원은 공공데이터, 나머지는 운영자 정책이 등록되면 채워져요'
+                  : '영업상태·인원은 공공데이터, 나머지는 운영자 정책 기준이에요',
+              size: 11,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _RoomOption extends StatelessWidget {
   final int index;
   const _RoomOption({required this.index});
@@ -318,20 +401,20 @@ class _RoomOption extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.s;
     final p = context.pal;
-    final x = rooms[s.cur]![index];
+    final x = s.stay.rooms[index];
     final on = index == s.roomIdx;
     return CardBox(
-      margin: const EdgeInsets.symmetric(vertical: 8),
+      margin: const EdgeInsets.symmetric(vertical: 6),
       padding: const EdgeInsets.all(10),
       borderColor: on ? p.pr : null,
       onTap: () => s.update(() => s.roomSel[s.cur] = index),
       child: Row(
         children: [
           SizedBox(
-            width: 92,
-            height: 68,
+            width: 84,
+            height: 64,
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(10),
               child: RoomArt(x),
             ),
           ),
@@ -340,14 +423,14 @@ class _RoomOption extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(x.n, style: const TextStyle(fontWeight: FontWeight.w700)),
-                Muted('${x.z} · 기준 ${x.b} · 최대 ${x.m}명'),
+                Text(x.n, style: const TextStyle(fontWeight: FontWeight.w800)),
+                Muted('${x.z} · 기준 ${x.b} · 최대 ${x.m}명', size: 12),
                 Row(
                   children: [
                     Expanded(
                       child: Text(
                         '${x.p}원',
-                        style: const TextStyle(fontWeight: FontWeight.w700),
+                        style: const TextStyle(fontWeight: FontWeight.w800),
                       ),
                     ),
                     s.ppl <= x.m
@@ -364,10 +447,10 @@ class _RoomOption extends StatelessWidget {
   }
 }
 
-/// 사진 3장 갤러리 (.gw.dg)
+/// 사진 갤러리: 관광공사 사진(detailImage2), 없으면 일러스트 3장.
 class _Gallery extends StatefulWidget {
-  final Room room;
-  const _Gallery({required this.room});
+  final Stay stay;
+  const _Gallery({required this.stay});
 
   @override
   State<_Gallery> createState() => _GalleryState();
@@ -378,110 +461,57 @@ class _GalleryState extends State<_Gallery> {
   int i = 0;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.s.loadPhotos(widget.stay);
+    });
+  }
+
+  @override
   void dispose() {
     c.dispose();
     super.dispose();
   }
 
-  void _to(int d) => c.animateToPage(
-    (i + d).clamp(0, 2),
-    duration: const Duration(milliseconds: 250),
-    curve: Curves.easeOut,
-  );
-
   @override
   Widget build(BuildContext context) {
-    const dim = Color(0xCC111111);
     final top = MediaQuery.paddingOf(context).top;
-    final p = context.pal;
-    Widget round(String label, String t, VoidCallback f, {double size = 36}) =>
-        Semantics(
-          button: true,
-          label: label,
-          child: GestureDetector(
-            onTap: f,
-            child: Container(
-              width: size,
-              height: size,
-              alignment: Alignment.center,
-              decoration: const BoxDecoration(
-                color: dim,
-                shape: BoxShape.circle,
-              ),
-              child: Text(
-                t,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 22,
-                  height: 1,
-                ),
-              ),
-            ),
-          ),
-        );
-
+    final st = widget.stay;
+    final urls = st.photos ?? [?st.image];
+    final n = urls.isEmpty ? 3 : urls.length;
     return AspectRatio(
       aspectRatio: 4 / 3,
       child: Stack(
         children: [
-          PageView(
+          PageView.builder(
             controller: c,
+            itemCount: n,
             onPageChanged: (v) => setState(() => i = v),
-            children: [for (var k = 0; k < 3; k++) RoomArt(widget.room, k: k)],
+            itemBuilder: (_, k) => urls.isEmpty
+                ? StayPhoto(st, k: k)
+                : StayPhoto(st, url: urls[k], k: k % 3),
           ),
           Positioned(
             left: 14,
-            top: top + 14,
-            child: Semantics(
-              button: true,
+            top: top + 12,
+            child: RoundBtn(
               label: '뒤로',
-              child: GestureDetector(
-                onTap: () => goBack(context, 'results'),
-                child: Container(
-                  width: 38,
-                  height: 38,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: p.dark
-                        ? const Color(0xD90F1214)
-                        : const Color(0xEEFFFFFF),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Text(
-                    '‹',
-                    style: TextStyle(
-                      fontSize: 22,
-                      height: 1,
-                      color: p.dark ? p.tx : const Color(0xFF12372F),
-                    ),
-                  ),
-                ),
-              ),
+              icon: Icons.chevron_left,
+              onTap: () => goBack(context, 'results'),
             ),
           ),
           Positioned(
-            left: 8,
-            top: 0,
-            bottom: 22,
-            child: Center(child: round('이전 사진', '‹', () => _to(-1))),
-          ),
-          Positioned(
-            right: 8,
-            top: 0,
-            bottom: 22,
-            child: Center(child: round('다음 사진', '›', () => _to(1))),
-          ),
-          Positioned(
             right: 14,
-            top: top + 14,
+            bottom: 32,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 1),
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
               decoration: BoxDecoration(
-                color: dim,
+                color: const Color(0xAA111111),
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
-                '${i + 1} / 3',
+                '${i + 1} / $n',
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 11,
@@ -490,6 +520,22 @@ class _GalleryState extends State<_Gallery> {
               ),
             ),
           ),
+          if (urls.isNotEmpty)
+            Positioned(
+              left: 14,
+              bottom: 32,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: const Color(0x88111111),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: const Text(
+                  '사진 · 한국관광공사',
+                  style: TextStyle(color: Colors.white, fontSize: 10),
+                ),
+              ),
+            ),
         ],
       ),
     );
