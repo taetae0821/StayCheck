@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../data.dart';
 import '../nav.dart';
+import '../services/backend.dart';
 import '../state.dart';
 import '../widgets/stay_row.dart';
 import '../widgets/ui.dart';
+import 'operator.dart';
 
 final emailRe = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 
@@ -15,6 +17,54 @@ String? userLogin(AppState s, String email, String pw) {
   s.update(() => s.userEmail = u.$2);
   return null;
 }
+
+/// 한 로그인 폼으로 회원·운영자·관리자를 모두 받는다.
+/// 성공하면 이동할 라우트(home · op-home · ad-home), 실패하면 null.
+String? signIn(AppState s, String email, String pw) {
+  if (userLogin(s, email, pw) == null) return 'home';
+  return staffLogin(s, email, pw);
+}
+
+/// 로그인 (DB 모드면 Supabase, 아니면 시연 계정).
+/// 성공하면 (갈 라우트, null), 실패하면 (null, 오류 문구).
+Future<(String?, String?)> login(AppState s, String email, String pw) async {
+  if (!s.online) {
+    final r = signIn(s, email, pw);
+    return r == null ? (null, '이메일 또는 비밀번호가 맞지 않아요') : (r, null);
+  }
+  try {
+    await s.backend!.signIn(email, pw);
+    return (await s.afterLogin(), null);
+  } catch (e) {
+    return (null, backendError(e));
+  }
+}
+
+/// 회원가입 후 자동 로그인. 실패하면 오류 문구, 성공하면 null.
+Future<String?> register(
+  AppState s,
+  String name,
+  String email,
+  String pw,
+  String pw2,
+) async {
+  if (!s.online) return userSignup(s, name, email, pw, pw2);
+  if (name.trim().isEmpty) return '이름을 입력해 주세요';
+  if (!emailRe.hasMatch(email.trim())) return '이메일 형식이 맞지 않아요';
+  if (pw.length < 6) return '비밀번호는 6자 이상이어야 해요';
+  if (pw != pw2) return '비밀번호가 서로 달라요';
+  try {
+    await s.backend!.signUp(name, email, pw);
+    await s.afterLogin();
+    return null;
+  } catch (e) {
+    return backendError(e);
+  }
+}
+
+const demoAccounts =
+    '시연 계정\n회원: student@stay.check / 1234\n'
+    '운영자: gyeongpo@mail.com / 1234\n관리자: $adminEmail / $adminPw';
 
 /// 회원가입. 실패하면 오류 문구, 성공하면 null (자동 로그인).
 String? userSignup(
@@ -79,28 +129,16 @@ class _LoginScreenState extends State<LoginScreen> {
         Btn(
           '로그인',
           onTap: email.isNotEmpty && pw.isNotEmpty
-              ? () => setState(() => err = userLogin(s, email, pw) ?? '')
+              ? () async {
+                  final (r, e) = await login(s, email, pw);
+                  if (!context.mounted) return;
+                  setState(() => err = e ?? '');
+                  if (r != null && r != 'home') go(context, r);
+                }
               : null,
         ),
-        const Muted(
-          '시연 계정: student@stay.check / 1234',
-          align: TextAlign.center,
-        ),
+        if (!s.online) const Muted(demoAccounts, align: TextAlign.center),
         Btn('회원가입', secondary: true, onTap: () => go(context, 'signup')),
-        const SizedBox(height: 16),
-        Center(
-          child: TextButton(
-            onPressed: () => go(context, 'staff-login'),
-            child: Text(
-              '숙소 운영자 · 관리자 로그인',
-              style: TextStyle(
-                color: p.tx,
-                fontWeight: FontWeight.w700,
-                decoration: TextDecoration.underline,
-              ),
-            ),
-          ),
-        ),
       ],
     );
   }
@@ -144,7 +182,10 @@ class _Profile extends StatelessWidget {
         Btn(
           '로그아웃',
           secondary: true,
-          onTap: () => s.update(() => s.userEmail = null),
+          onTap: () {
+            s.signOut();
+            go(context, 'start');
+          },
         ),
         Btn(
           '(시연) 처음부터 다시',
@@ -190,7 +231,7 @@ class _SignupScreenState extends State<SignupScreen> {
           ),
         ),
         Field(
-          '비밀번호 (4자 이상)',
+          s.online ? '비밀번호 (6자 이상)' : '비밀번호 (4자 이상)',
           TextIn(
             value: pw,
             obscure: true,
@@ -215,10 +256,11 @@ class _SignupScreenState extends State<SignupScreen> {
         Btn(
           '가입하기',
           onTap: terms
-              ? () {
-                  final e = userSignup(s, name, email, pw, pw2);
+              ? () async {
+                  final e = await register(s, name, email, pw, pw2);
+                  if (!context.mounted) return;
                   if (e == null) {
-                    go(context, 'login');
+                    go(context, 'home');
                   } else {
                     setState(() => err = e);
                   }

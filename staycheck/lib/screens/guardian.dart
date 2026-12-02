@@ -717,7 +717,7 @@ class GuardDoneScreen extends StatelessWidget {
           action: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Btn('(시연) 운영자 화면으로', onTap: () => go(context, 'staff-login')),
+              Btn('(시연) 운영자 화면으로', onTap: () => go(context, 'start')),
               Btn(
                 '(시연) 학생 화면으로',
                 secondary: true,

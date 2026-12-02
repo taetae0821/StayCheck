@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 
 /// 탭 루트 화면: 이동하면 스택을 비운다.
 const tabRoots = {
+  'splash', 'start', //
   'home', 'search', 't-status', 'login', //
-  'op-home', 'op-req', 'op-inq', 'staff-login', //
+  'op-home', 'op-req', 'op-inq', //
   'ad-home', 'ad-acc',
 };
 

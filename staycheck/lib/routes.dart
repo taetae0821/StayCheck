@@ -11,11 +11,15 @@ import 'screens/operator.dart';
 import 'screens/payment.dart';
 import 'screens/request.dart';
 import 'screens/search.dart';
+import 'screens/start.dart';
 
 typedef ScreenBuilder = Widget Function();
 
 /// 라우트 이름 → 화면. 목업의 R 객체.
 final Map<String, ScreenBuilder> routes = {
+  // 시작
+  'splash': () => const SplashScreen(),
+  'start': () => const StartScreen(),
   // 청소년
   'home': () => const HomeScreen(),
   'search': () => const SearchScreen(),
@@ -38,7 +42,6 @@ final Map<String, ScreenBuilder> routes = {
   'g5': () => const GuardDocsScreen(),
   'g6': () => const GuardDoneScreen(),
   // 운영자
-  'staff-login': () => const StaffLoginScreen(),
   'op-home': () => const OpHomeScreen(),
   'op-req': () => const OpRequestsScreen(),
   'op-req-d': () => const OpRequestDetailScreen(),

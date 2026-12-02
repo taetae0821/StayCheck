@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../data.dart';
 import '../nav.dart';
 import '../state.dart';
-import '../widgets/art.dart';
 import '../widgets/kit.dart';
 import '../widgets/ui.dart';
 
@@ -94,6 +93,7 @@ class DetailScreen extends StatelessWidget {
                                     '청소년 숙박 정책은 아직 등록되지 않았어요. AI 문의로 숙소에 먼저 확인해 보세요.',
                           ),
                           const H2('객실 선택'),
+                          const _PeopleStepper(),
                           for (var i = 0; i < st.rooms.length; i++)
                             _RoomOption(index: i),
                           const H2('객실 정보'),
@@ -105,10 +105,16 @@ class DetailScreen extends StatelessWidget {
                             ('시설', r.am),
                             ('입·퇴실', '15:00 / 11:00'),
                           ]),
-                          if (s.ppl > r.m)
+                          if (s.roomsNeeded == null)
                             InfoBox.text(
-                              '선택한 객실은 최대 ${r.m}명까지예요. 다른 객실을 골라 주세요.',
+                              pol?.splitRooms == false
+                                  ? '한 객실 최대 ${r.m}명이고, 이 숙소는 객실을 나눠도 단체 투숙을 받지 않아요. 인원을 줄여 주세요.'
+                                  : '선택한 객실은 최대 ${r.m}명까지예요. 인원을 줄이거나 숙소에 객실 분리 투숙이 되는지 문의해 주세요.',
                               color: p.no,
+                            )
+                          else if (s.roomsNeeded! > 1)
+                            InfoBox.text(
+                              '${s.ppl}명이라 객실 ${s.roomsNeeded}개로 나눠 묵어요 (객실당 최대 ${r.m}명). 요금은 객실 ${s.roomsNeeded}개 기준이에요.',
                             ),
                           if (pol != null && pol.requiredDocs.isNotEmpty) ...[
                             const H2('필요 서류'),
@@ -380,12 +386,13 @@ class _ScoreCard extends StatelessWidget {
             ),
           Padding(
             padding: const EdgeInsets.only(top: 4),
-            child: Muted(
-              st.policy == null
-                  ? '영업상태·인원은 공공데이터, 나머지는 운영자 정책이 등록되면 채워져요'
-                  : '영업상태·인원은 공공데이터, 나머지는 운영자 정책 기준이에요',
-              size: 11,
-            ),
+            child: Muted(switch (st.policy?.source) {
+              null => '영업상태·인원은 공공데이터, 나머지는 운영자 정책이 등록되면 채워져요',
+              'survey' =>
+                '영업상태는 공공데이터, 나머지는 숙소에 직접 문의한 조사 결과'
+                    '${st.policy!.checked.isEmpty ? '' : '(확인일 ${st.policy!.checked})'} 기준이에요',
+              _ => '영업상태·인원은 공공데이터, 나머지는 운영자 정책 기준이에요',
+            }, size: 11),
           ),
         ],
       ),
@@ -415,7 +422,9 @@ class _RoomOption extends StatelessWidget {
             height: 64,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(10),
-              child: RoomArt(x),
+              child: roomAiPhoto == null
+                  ? NoPhoto(s.stay, compact: true)
+                  : AiImage(roomAiPhoto!, label: '${x.n} 예시 이미지'),
             ),
           ),
           const SizedBox(width: 12),
@@ -433,9 +442,11 @@ class _RoomOption extends StatelessWidget {
                         style: const TextStyle(fontWeight: FontWeight.w800),
                       ),
                     ),
-                    s.ppl <= x.m
-                        ? const VPill(V.ok, '인원 가능')
-                        : const VPill(V.no, '인원 초과'),
+                    switch (x.roomsFor(s.ppl, s.stay.policy)) {
+                      null => const VPill(V.no, '인원 초과'),
+                      1 => const VPill(V.ok, '인원 가능'),
+                      final n => VPill(V.co, '객실 $n개 필요'),
+                    },
                   ],
                 ),
               ],
@@ -447,7 +458,47 @@ class _RoomOption extends StatelessWidget {
   }
 }
 
-/// 사진 갤러리: 관광공사 사진(detailImage2), 없으면 일러스트 3장.
+/// 객실 선택 위의 인원 조절 (검색 조건의 인원과 같은 값).
+class _PeopleStepper extends StatelessWidget {
+  const _PeopleStepper();
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.s;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        children: [
+          const Expanded(
+            child: Text('인원', style: TextStyle(fontWeight: FontWeight.w700)),
+          ),
+          SquareBtn(
+            label: '인원 줄이기',
+            size: 36,
+            onTap: () => s.update(() => s.ppl = s.ppl > 1 ? s.ppl - 1 : 1),
+            child: const Text('−', style: TextStyle(fontSize: 18)),
+          ),
+          SizedBox(
+            width: 48,
+            child: Text(
+              '${s.ppl}명',
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+          SquareBtn(
+            label: '인원 늘리기',
+            size: 36,
+            onTap: () => s.update(() => s.ppl++),
+            child: const Text('+', style: TextStyle(fontSize: 18)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 사진 갤러리: 직접 넣은 사진 · 관광공사 사진 (없으면 AI 예시 이미지 또는 '사진 준비 중').
 class _Gallery extends StatefulWidget {
   final Stay stay;
   const _Gallery({required this.stay});
@@ -478,8 +529,11 @@ class _GalleryState extends State<_Gallery> {
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
     final st = widget.stay;
-    final urls = st.photos ?? [?st.image];
-    final n = urls.isEmpty ? 3 : urls.length;
+    final urls = [
+      ...st.assetPhotos,
+      ...(st.photos ?? [?st.image]),
+    ];
+    final n = urls.isEmpty ? 1 : urls.length;
     return AspectRatio(
       aspectRatio: 4 / 3,
       child: Stack(
@@ -520,7 +574,7 @@ class _GalleryState extends State<_Gallery> {
               ),
             ),
           ),
-          if (urls.isNotEmpty)
+          if (urls.isNotEmpty && !urls[i].startsWith('assets/'))
             Positioned(
               left: 14,
               bottom: 32,

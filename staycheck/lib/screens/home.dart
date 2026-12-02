@@ -49,6 +49,8 @@ class HomeScreen extends StatelessWidget {
             Muted(
               feat.policy == null
                   ? '공공데이터 기준'
+                  : feat.policy!.source == 'survey'
+                  ? '숙소 문의 확인 ${feat.policy!.checked}'
                   : '운영자 확인 ${feat.policy!.checked}',
               size: 12,
             ),

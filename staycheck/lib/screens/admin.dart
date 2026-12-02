@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../data.dart';
 import '../state.dart';
 import '../widgets/ui.dart';
+import '../services/backend.dart';
 import 'account.dart';
 
 /// 임시 비밀번호 (영문 소문자+숫자 8자)
@@ -30,6 +31,33 @@ String? addOperator(
     () => s.accounts.add(OpAccount(name.trim(), email.trim(), stay, pw)),
   );
   return null;
+}
+
+/// 운영자 계정 추가 (DB 모드면 Supabase 계정을 만든다).
+Future<String?> createOperator(
+  AppState s,
+  String name,
+  String email,
+  String stay,
+  String pw,
+) async {
+  if (!s.online) return addOperator(s, name, email, stay, pw);
+  if (name.trim().isEmpty) return '이름을 입력해 주세요';
+  if (!emailRe.hasMatch(email.trim())) return '이메일 형식이 맞지 않아요';
+  if (pw.length < 6) return '비밀번호는 6자 이상이어야 해요 (임시 비밀번호를 만들어 보세요)';
+  try {
+    await s.backend!.createOperator(name, email, stay, pw);
+    await s.loadOperators();
+    return null;
+  } catch (e) {
+    return backendError(e);
+  }
+}
+
+/// 운영자 계정 삭제 (DB 모드면 일반 회원으로 바꾼다).
+Future<void> deleteOperator(AppState s, OpAccount a) async {
+  s.update(() => s.accounts.remove(a));
+  if (a.id != null) await s.bg((b) => b.removeOperator(a.id!));
 }
 
 class AdminHomeScreen extends StatelessWidget {
@@ -187,7 +215,9 @@ class _AdminAccountsState extends State<AdminAccountsScreen> {
                       builder: (c) => AlertDialog(
                         title: const Text('계정을 삭제할까요?'),
                         content: Text(
-                          '${a.name} (${a.email}) 운영자는 더 이상 로그인할 수 없어요.',
+                          s.online
+                              ? '${a.name} (${a.email}) 계정의 운영자 권한을 없애요. 계정은 일반 회원으로 남아요.'
+                              : '${a.name} (${a.email}) 운영자는 더 이상 로그인할 수 없어요.',
                         ),
                         actions: [
                           TextButton(
@@ -201,7 +231,7 @@ class _AdminAccountsState extends State<AdminAccountsScreen> {
                         ],
                       ),
                     );
-                    if (yes == true) s.update(() => s.accounts.remove(a));
+                    if (yes == true) await deleteOperator(s, a);
                   },
                   child: Text('삭제', style: TextStyle(color: p.no)),
                 ),
@@ -262,8 +292,9 @@ class _AdminAccountsState extends State<AdminAccountsScreen> {
               if (ok.isNotEmpty) InfoBox.text(ok, color: p.ok),
               Btn(
                 '계정 추가',
-                onTap: () {
-                  final e = addOperator(s, name, email, stay, pw);
+                onTap: () async {
+                  final e = await createOperator(s, name, email, stay, pw);
+                  if (!context.mounted) return;
                   setState(() {
                     err = e ?? '';
                     ok = e == null

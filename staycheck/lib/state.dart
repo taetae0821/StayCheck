@@ -3,10 +3,11 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import 'data.dart';
+import 'services/backend.dart';
 import 'services/tour_api.dart';
 
 class Inquiry {
-  final int id;
+  int id;
   final bool mine, ai, edited;
   final String stay, n, room, text, d;
   bool answered;
@@ -28,7 +29,8 @@ class Inquiry {
 
 class OpAccount {
   String name, email, stay, pw;
-  OpAccount(this.name, this.email, this.stay, this.pw);
+  final String? id; // Supabase 사용자 id (DB 모드)
+  OpAccount(this.name, this.email, this.stay, this.pw, {this.id});
 }
 
 class Policy {
@@ -46,9 +48,16 @@ class Policy {
 
 /// 목업의 전역 상태 `S` (fresh())를 옮긴 앱 상태.
 class AppState extends ChangeNotifier {
-  AppState({TourApi? api}) : api = api ?? TourApi() {
+  AppState({TourApi? api, this.backend}) : api = api ?? TourApi() {
     _init();
   }
+
+  /// Supabase 연결. null이면 메모리에만 저장하는 시연 모드.
+  final Backend? backend;
+  bool get online => backend != null;
+
+  /// 마지막 DB 동기화 오류 (화면 하단 알림용)
+  String syncError = '';
 
   // ── 탐색 ──
   late bool searched;
@@ -235,9 +244,13 @@ class AppState extends ChangeNotifier {
   Room get room => stay.rooms[roomIdx.clamp(0, stay.rooms.length - 1)];
 
   /// 선택한 객실 기준 1박 요금.
-  String get price => room.p;
+  /// 지금 인원에 필요한 객실 수 (묵을 수 없으면 null)
+  int? get roomsNeeded => room.roomsFor(ppl, stay.policy);
 
-  bool get canBook => (stay.v == V.ok || stay.v == V.co) && ppl <= room.m;
+  /// 1박 요금: 객실 요금 × 필요한 객실 수
+  String get price => won(room.price * (roomsNeeded ?? 1));
+
+  bool get canBook => (stay.v == V.ok || stay.v == V.co) && roomsNeeded != null;
 
   /// 검색 조건(판정·지역·유형·1인 예산)에 맞는 숙소.
   List<Stay> get filtered {
@@ -299,6 +312,139 @@ class AppState extends ChangeNotifier {
       st.photos = [?st.image, ...l.where((u) => u != st.image)];
     } catch (_) {}
     notifyListeners();
+  }
+
+  // ── Supabase 동기화 ──
+
+  /// 저장 요청을 보내고, 실패하면 [syncError]에 남긴다.
+  Future<void> bg(Future<void> Function(Backend b) f) async {
+    final b = backend;
+    if (b == null) return;
+    try {
+      await f(b);
+    } catch (e) {
+      syncError = backendError(e);
+      notifyListeners();
+    }
+  }
+
+  /// 저장된 로그인 세션이 있으면 프로필·데이터를 불러오고 갈 화면을 돌려준다.
+  Future<String?> restoreSession() async {
+    final b = backend;
+    if (b == null) return null;
+    await bg((b) => loadPolicies());
+    if (!b.signedIn) return null;
+    try {
+      return await afterLogin();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 로그인 직후: 프로필로 역할을 정하고 데이터를 불러온다. 갈 화면을 돌려준다.
+  Future<String> afterLogin() async {
+    final b = backend!;
+    final p = await b.myProfile();
+    if (p == null) {
+      throw Exception('프로필이 없어요. supabase/schema.sql 을 실행했는지 확인해 주세요.');
+    }
+    final email = '${p['email']}', name = '${p['name']}';
+    final role = '${p['role']}';
+    userEmail = null;
+    staff = null;
+    if (role == 'admin') {
+      staff = 'admin';
+    } else if (role == 'operator') {
+      staff = email;
+      accounts = [
+        OpAccount(name, email, '${p['stay_name'] ?? ''}', '', id: b.uid),
+      ];
+    } else {
+      users = [(name, email, '')];
+      userEmail = email;
+    }
+    await syncData();
+    return switch (role) {
+      'admin' => 'ad-home',
+      'operator' => 'op-home',
+      _ => 'home',
+    };
+  }
+
+  /// 정책 · 찜 · 문의 · (관리자) 운영자 목록을 DB에서 다시 읽는다.
+  Future<void> syncData() async {
+    final b = backend;
+    if (b == null) return;
+    await loadPolicies();
+    if (userEmail != null) {
+      fav = {for (final id in await b.favorites()) id: true};
+    }
+    final me = b.uid;
+    inquiries = [
+      for (final r in await b.inquiries())
+        Inquiry(
+          id: (r['id'] as num).toInt(),
+          mine: r['user_id'] == me,
+          stay: '${r['stay_id']}',
+          n: '${r['stay_name']}',
+          room: '${r['room']}',
+          text: '${r['body']}',
+          ai: r['ai'] == true,
+          edited: r['edited'] == true,
+          answered: r['answered'] == true,
+          reply: '${r['reply'] ?? ''}',
+          d: _md('${r['created_at']}'),
+        ),
+    ];
+    if (staff == 'admin') await loadOperators();
+    syncError = '';
+    notifyListeners();
+  }
+
+  Future<void> loadPolicies() async {
+    final rows = await backend!.policies();
+    policies
+      ..clear()
+      ..addAll({
+        for (final e in rows.entries) e.key: StayPolicy.fromJson(e.value),
+      });
+    StayDb.sort();
+    notifyListeners();
+  }
+
+  Future<void> loadOperators() async {
+    accounts = [
+      for (final r in await backend!.operators())
+        OpAccount(
+          '${r['name']}',
+          '${r['email']}',
+          '${r['stay_name'] ?? ''}',
+          '',
+          id: '${r['id']}',
+        ),
+    ];
+    notifyListeners();
+  }
+
+  Future<void> signOut() async {
+    userEmail = null;
+    staff = null;
+    fav = {};
+    notifyListeners();
+    await bg((b) => b.signOut());
+  }
+
+  void toggleFav(String id) {
+    final on = !(fav[id] == true);
+    update(() => fav[id] = on);
+    if (userEmail != null) bg((b) => b.setFavorite(id, on));
+  }
+
+  static String _md(String iso) {
+    final t = DateTime.tryParse(iso)?.toLocal();
+    if (t == null) return '';
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(t.month)}.${two(t.day)}';
   }
 
   // ── 보호자 본인확인 타이머 ──

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:staycheck/data.dart';
 import 'package:staycheck/main.dart';
@@ -9,6 +10,7 @@ import 'package:staycheck/screens/guardian.dart';
 import 'package:staycheck/screens/op_inbox.dart';
 import 'package:staycheck/screens/operator.dart';
 import 'package:staycheck/screens/payment.dart';
+import 'package:staycheck/services/survey.dart';
 import 'package:staycheck/services/tour_api.dart';
 import 'package:staycheck/state.dart';
 
@@ -16,6 +18,8 @@ void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     await StayDb.load();
+    // 아래 시험들은 공공데이터만 기준으로 한다. 조사 데이터는 맨 끝 그룹에서 따로 본다.
+    StayDb.clearSurvey();
   });
 
   group('공공데이터', () {
@@ -391,5 +395,81 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: r);
     }
+  });
+  testWidgets('로딩 화면 → 시작 화면 → 로그인하면 홈', (tester) async {
+    final s = AppState();
+    await tester.pumpWidget(StayCheckApp(state: s, initialRoute: 'splash'));
+    expect(find.text('숙소 정보를 불러오는 중'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('로그인 없이 둘러보기'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).at(0), 'student@stay.check');
+    await tester.enterText(find.byType(TextField).at(1), '1234');
+    await tester.pump();
+    await tester.tap(find.text('로그인'));
+    await tester.pumpAndSettle();
+    expect(s.userEmail, 'student@stay.check');
+    expect(find.text('오늘의 추천 숙소'), findsOneWidget);
+  });
+  test('한 로그인으로 회원·운영자·관리자를 구분한다', () {
+    final s = AppState();
+    expect(signIn(s, 'student@stay.check', '1234'), 'home');
+    expect(signIn(s, 'gyeongpo@mail.com', '1234'), 'op-home');
+    expect(signIn(s, adminEmail, adminPw), 'ad-home');
+    expect(signIn(s, 'gyeongpo@mail.com', 'x'), isNull);
+  });
+  group('숙소데이터 조사', () {
+    late String text;
+    setUpAll(() async {
+      text = await rootBundle.loadString(surveyAsset);
+      StayDb.loadSurvey(text);
+    });
+    tearDownAll(StayDb.clearSurvey);
+
+    test('274곳을 읽고 공공데이터 숙소와 맞춘다', () {
+      final rows = parseSurvey(text);
+      expect(rows.length, 274);
+      expect(StayDb.surveyMatched + StayDb.surveyAdded, 274);
+      expect(StayDb.surveyMatched, greaterThanOrEqualTo(270));
+      expect(surveyPolicies.length, greaterThanOrEqualTo(270));
+    });
+
+    test('판정·서류·최대 인원이 정책으로 들어간다', () {
+      final h = stayByName('경포비치호텔')!;
+      expect(h.v, V.co);
+      expect(h.policy!.source, 'survey');
+      expect(h.policy!.requiredDocs, ['보호자 동의서', '신분증']);
+      expect(h.policy!.maxPeople, 2);
+      expect(h.policy!.checked, '11.18');
+      expect(h.r, contains('보호자 통화 확인'));
+      expect(stayByName('씨마크호텔')!.v, V.ok);
+      expect(stayByName('호텔 이스트나인')!.v, V.no);
+    });
+
+    test('최대 인원을 넘으면 객실 분리 투숙이 되는 숙소만 객실을 나눈다', () {
+      final s = AppState();
+      // 경포비치호텔: 객실당 최대 2명, 객실 분리 단체 투숙 X
+      s.cur = stayByName('경포비치호텔')!.id;
+      s.ppl = 2;
+      expect(s.roomsNeeded, 1);
+      expect(s.canBook, isTrue);
+      s.ppl = 3;
+      expect(s.roomsNeeded, isNull);
+      expect(s.canBook, isFalse);
+      // 씨마크호텔: 객실당 최대 3명, 객실 분리 단체 투숙 O
+      s.cur = stayByName('씨마크호텔')!.id;
+      s.ppl = 4;
+      expect(s.roomsNeeded, 2);
+      expect(s.canBook, isTrue);
+      expect(s.price, won(s.room.price * 2));
+    });
+
+    test('운영자가 저장한 정책이 조사 결과보다 우선한다', () {
+      final s = AppState();
+      s.staff = 'gyeongpo@mail.com';
+      savePolicy(s);
+      expect(stayByName('경포비치호텔')!.policy!.source, 'operator');
+      policies.clear();
+      expect(stayByName('경포비치호텔')!.policy!.source, 'survey');
+    });
   });
 }

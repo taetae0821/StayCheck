@@ -25,10 +25,12 @@ String inquiryText(AppState s) => s.edited ? s.msg : draftInquiry(s);
 
 void sendInquiry(AppState s) {
   final text = inquiryText(s).trim();
+  final edited = s.edited;
+  late final Inquiry q;
   s.update(() {
     s.inquiries.insert(
       0,
-      Inquiry(
+      q = Inquiry(
         id: DateTime.now().millisecondsSinceEpoch,
         mine: true,
         stay: s.cur,
@@ -44,6 +46,17 @@ void sendInquiry(AppState s) {
     );
     s.msg = '';
     s.edited = false;
+  });
+  // DB에 저장하고, DB가 붙인 번호로 바꾼다 (운영자 답변이 이 번호로 간다).
+  s.bg((b) async {
+    q.id = await b.addInquiry(
+      stayId: q.stay,
+      stayName: q.n,
+      room: q.room,
+      body: text,
+      ai: true,
+      edited: edited,
+    );
   });
 }
 

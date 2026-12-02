@@ -9,11 +9,14 @@ import 'operator.dart';
 String _who(Inquiry x) => x.mine ? '이○○' : '박○○';
 
 /// 운영자 답변 (목업 ans()).
-void answerInquiry(AppState s, int id, String reply) => s.update(() {
-  final x = s.inquiries.firstWhere((y) => y.id == id);
-  x.answered = true;
-  x.reply = reply.trim();
-});
+void answerInquiry(AppState s, int id, String reply) {
+  s.update(() {
+    final x = s.inquiries.firstWhere((y) => y.id == id);
+    x.answered = true;
+    x.reply = reply.trim();
+  });
+  s.bg((b) => b.answerInquiry(id, reply.trim()));
+}
 
 class OpInboxScreen extends StatelessWidget {
   const OpInboxScreen({super.key});

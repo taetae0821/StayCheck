@@ -67,72 +67,9 @@ String? savePolicy(AppState s) {
     StayDb.sort();
     s.policySaved = '저장했어요 · 확인일 11.19 · 앱 표시: ${v.label}';
   });
+  final saved = policies[s.opStay]!;
+  s.bg((b) => b.savePolicy(s.opStay, saved.toJson()));
   return null;
-}
-
-class StaffLoginScreen extends StatefulWidget {
-  const StaffLoginScreen({super.key});
-
-  @override
-  State<StaffLoginScreen> createState() => _StaffLoginScreenState();
-}
-
-class _StaffLoginScreenState extends State<StaffLoginScreen> {
-  String email = 'gyeongpo@mail.com', pw = '1234', err = '';
-
-  @override
-  Widget build(BuildContext context) {
-    final s = context.s;
-    final p = context.pal;
-    return AppPage(
-      top: TopBar(
-        '운영자 · 관리자 로그인',
-        trailing: TextButton(
-          onPressed: () => go(context, 'home'),
-          child: Text('사용자 앱', style: TextStyle(color: p.mu)),
-        ),
-      ),
-      children: [
-        const H1('숙소 운영자\n로그인'),
-        const Muted('운영자 계정은 관리자가 만들어 드려요.', size: 15),
-        const SizedBox(height: 8),
-        Field(
-          '이메일',
-          TextIn(
-            value: email,
-            keyboard: TextInputType.emailAddress,
-            onChanged: (v) => setState(() => email = v),
-          ),
-        ),
-        Field(
-          '비밀번호',
-          TextIn(
-            value: pw,
-            obscure: true,
-            onChanged: (v) => setState(() => pw = v),
-          ),
-        ),
-        if (err.isNotEmpty) InfoBox.text(err, color: p.no),
-        Btn(
-          '로그인',
-          onTap: email.isNotEmpty && pw.isNotEmpty
-              ? () {
-                  final r = staffLogin(s, email, pw);
-                  if (r == null) {
-                    setState(() => err = '이메일 또는 비밀번호가 맞지 않아요');
-                  } else {
-                    go(context, r);
-                  }
-                }
-              : null,
-        ),
-        const Muted(
-          '시연 계정\n운영자: gyeongpo@mail.com / 1234\n관리자: $adminEmail / $adminPw',
-          align: TextAlign.center,
-        ),
-      ],
-    );
-  }
 }
 
 class _Stat extends StatelessWidget {

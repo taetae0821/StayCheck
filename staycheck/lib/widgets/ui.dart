@@ -900,8 +900,8 @@ class RoleTabs extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                   onTap: () {
                     if (r == 'staff-logout') {
-                      context.s.update(() => context.s.staff = null);
-                      go(context, 'staff-login');
+                      context.s.signOut();
+                      go(context, 'start');
                     } else {
                       go(context, r);
                     }
@@ -965,7 +965,7 @@ class HeartBtn extends StatelessWidget {
       label: '찜',
       selected: on,
       child: GestureDetector(
-        onTap: () => s.update(() => s.fav[id] = !on),
+        onTap: () => s.toggleFav(id),
         child: Container(
           width: size,
           height: size,

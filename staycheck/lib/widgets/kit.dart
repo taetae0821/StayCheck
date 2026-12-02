@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../data.dart';
 import '../theme.dart';
-import 'art.dart';
 import 'ui.dart';
 
 /// 아이콘 + 짧은 글 (위치 핀 등)
@@ -253,7 +252,8 @@ class Label extends StatelessWidget {
   );
 }
 
-/// 숙소 사진: 관광공사 API 사진이 있으면 그 사진, 없으면 객실 일러스트.
+/// 숙소 사진: 직접 넣은 사진(assets/photos) → 관광공사 사진
+/// → 시연용 AI 생성 이미지(유형별, 'AI 생성 이미지' 표시) → '사진 준비 중'.
 class StayPhoto extends StatelessWidget {
   final Stay stay;
   final String? url;
@@ -262,20 +262,31 @@ class StayPhoto extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final art = RoomArt(stay.rooms.first, k: k);
-    final u = url ?? stay.image;
-    if (u == null || u.isEmpty) return art;
+    final ai = stay.aiPhoto;
+    final fallback = ai == null
+        ? NoPhoto(stay)
+        : AiImage(ai, label: '${stay.n} 예시 이미지');
+    final u = url ?? stay.assetPhotos.firstOrNull ?? stay.image;
+    if (u == null || u.isEmpty) return fallback;
+    if (u.startsWith('assets/')) {
+      return Image.asset(
+        u,
+        fit: BoxFit.cover,
+        semanticLabel: '${stay.n} 사진',
+        errorBuilder: (_, _, _) => fallback,
+      );
+    }
     return Image.network(
       u,
       fit: BoxFit.cover,
       semanticLabel: '${stay.n} 사진',
-      errorBuilder: (_, _, _) => art,
+      errorBuilder: (_, _, _) => fallback,
       loadingBuilder: (_, child, prog) => prog == null
           ? child
           : Stack(
               fit: StackFit.expand,
               children: [
-                art,
+                NoPhoto(stay),
                 const Center(
                   child: SizedBox.square(
                     dimension: 18,
@@ -284,6 +295,103 @@ class StayPhoto extends StatelessWidget {
                 ),
               ],
             ),
+    );
+  }
+}
+
+/// AI로 만든 예시 이미지: 실제 숙소 사진이 아니라는 'AI 생성 이미지' 표시를 늘 붙인다.
+class AiImage extends StatelessWidget {
+  final String asset;
+  final String label;
+  const AiImage(this.asset, {super.key, required this.label});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: '$label (AI 생성 이미지, 실제 숙소 사진 아님)',
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        Image.asset(asset, fit: BoxFit.cover, excludeFromSemantics: true),
+        Positioned(
+          right: 6,
+          bottom: 6,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+            decoration: BoxDecoration(
+              color: const Color(0x99111111),
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: const Text(
+              'AI 생성 이미지',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 9,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// 사진이 없을 때: 숙소 유형 아이콘 + '사진 준비 중'.
+class NoPhoto extends StatelessWidget {
+  final Stay stay;
+  final bool compact;
+  const NoPhoto(this.stay, {super.key, this.compact = false});
+
+  static IconData iconOf(String type) => switch (type) {
+    '호텔' || '리조트' => Icons.apartment_rounded,
+    '펜션' || '풀빌라' => Icons.cottage_rounded,
+    '게스트하우스' => Icons.night_shelter_rounded,
+    _ => Icons.hotel_rounded,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Semantics(
+      label: '${stay.n} 사진 없음',
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [p.grad0, p.bd],
+          ),
+        ),
+        // 목록 썸네일처럼 작은 칸에서는 아이콘만 보여 준다.
+        child: LayoutBuilder(
+          builder: (_, c) {
+            final small = compact || c.maxHeight < 110 || c.maxWidth < 110;
+            final icon = Icon(
+              iconOf(stay.type),
+              size: small ? (c.biggest.shortestSide * .36).clamp(14, 26) : 40,
+              color: p.mu.withValues(alpha: .7),
+            );
+            if (small) return Center(child: icon);
+            return Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  icon,
+                  const SizedBox(height: 6),
+                  Text(
+                    '사진 준비 중',
+                    style: TextStyle(
+                      color: p.mu,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 }

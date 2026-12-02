@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 
 import 'theme.dart';
+import 'services/survey.dart';
 
 /// 숙소 입실 판정.
 enum V { ok, co, pe, no }
@@ -87,6 +88,14 @@ class Room {
   });
 
   String get p => won(price);
+
+  /// [ppl]명이 이 객실에 묵으려면 필요한 객실 수. 묵을 수 없으면 null.
+  /// 한 객실 최대 인원을 넘으면, 숙소가 객실 분리 단체 투숙을 받을 때만 여러 객실로 나눈다.
+  int? roomsFor(int ppl, StayPolicy? pol) {
+    if (ppl <= m) return 1;
+    if (pol?.splitRooms == true) return (ppl + m - 1) ~/ m;
+    return null;
+  }
 }
 
 /// 숙소 운영자가 앱에서 저장한 청소년 숙박 정책.
@@ -96,6 +105,9 @@ class StayPolicy {
   final int? price; // 운영자가 요금을 넣지 않으면 공공데이터 업태로 추정
   final int fresh, docs, cancel;
   final List<String> requiredDocs;
+  final int? maxPeople; // 한 객실 최대 인원 (조사 데이터)
+  final bool? splitRooms; // 객실을 나누면 단체 투숙 가능 (null: 모름)
+  final String source; // 'operator'(운영자 저장) 또는 'survey'(숙소데이터 조사)
   const StayPolicy({
     required this.v,
     required this.reason,
@@ -107,12 +119,61 @@ class StayPolicy {
     this.facilities = '',
     this.price,
     this.requiredDocs = const [],
+    this.maxPeople,
+    this.splitRooms,
+    this.source = 'operator',
   });
+
+  /// DB(stay_policies.data) 저장용
+  Map<String, dynamic> toJson() => {
+    'v': v.name,
+    'reason': reason,
+    'facilities': facilities,
+    'summary': summary,
+    'checked': checked,
+    'price': price,
+    'fresh': fresh,
+    'docs': docs,
+    'cancel': cancel,
+    'requiredDocs': requiredDocs,
+    'maxPeople': maxPeople,
+    'splitRooms': splitRooms,
+  };
+
+  factory StayPolicy.fromJson(Map<String, dynamic> j) => StayPolicy(
+    v: V.values.firstWhere((x) => x.name == j['v'], orElse: () => V.pe),
+    reason: '${j['reason'] ?? ''}',
+    facilities: '${j['facilities'] ?? ''}',
+    summary: '${j['summary'] ?? ''}',
+    checked: '${j['checked'] ?? ''}',
+    price: (j['price'] as num?)?.toInt(),
+    fresh: (j['fresh'] as num?)?.toInt() ?? 0,
+    docs: (j['docs'] as num?)?.toInt() ?? 0,
+    cancel: (j['cancel'] as num?)?.toInt() ?? 0,
+    requiredDocs: [for (final d in (j['requiredDocs'] as List? ?? [])) '$d'],
+    maxPeople: (j['maxPeople'] as num?)?.toInt(),
+    splitRooms: j['splitRooms'] as bool?,
+  );
 }
 
 /// 운영자가 저장한 정책 (키: 공공데이터 사업장명).
 /// 공공데이터로 들어온 숙소는 처음엔 정책이 없어 모두 '추가 확인 필요'다.
 final Map<String, StayPolicy> policies = {};
+
+/// 숙소데이터.csv 조사로 확인한 정책 (키: 사업장명). 운영자 정책이 있으면 그쪽이 우선.
+final Map<String, StayPolicy> surveyPolicies = {};
+
+/// 숙소 유형 → AI 이미지 파일 이름 ('·'는 파일 이름에 쓰기 불편해서 뺀다)
+String typeFile(String type) => switch (type) {
+  '모텔·여관' => '모텔',
+  _ => type,
+};
+
+/// 객실 사진(AI 생성): assets/photos/types/객실.jpg
+String? get roomAiPhoto => localPhotos['types/객실']?.firstOrNull;
+
+/// assets/photos/ 에 넣은 실제 사진 (키: 숙소ID·사업장명 → 경로 목록)
+final Map<String, List<String>> localPhotos = {};
 
 /// 숙소 한 곳: CSV(행정안전부 숙박업 인허가) 또는 관광공사 API에서 온 강릉 숙소.
 class Stay {
@@ -124,7 +185,10 @@ class Stay {
   final int western, korean; // 양실수, 한실수
   final String licensed, modified; // 인허가일자, 최종수정시점
   final double area; // 소재지면적(㎡)
-  final String source; // 'csv' 또는 'api'(CSV에 없어 관광공사에서 추가)
+  final String source; // 'csv', 'api'(관광공사에서 추가), 'survey'(숙소데이터에서 추가)
+
+  /// 숙소데이터.csv 의 숙소ID (조사한 숙소만)
+  String? surveyId;
 
   // 한국관광공사 TourAPI에서 채움
   String? contentId, image, apiCat;
@@ -162,7 +226,23 @@ class Stay {
   );
 
   bool get open => status.startsWith('영업');
-  StayPolicy? get policy => policies[n];
+  StayPolicy? get policy => policies[n] ?? surveyPolicies[n];
+
+  /// 직접 넣은 사진 (assets/photos/)
+  List<String> get assetPhotos =>
+      localPhotos[surveyId ?? ''] ??
+      localPhotos[n] ??
+      localPhotos[id] ??
+      const [];
+
+  /// 시연용 AI 생성 이미지 (assets/photos/types/유형.jpg). 실제 사진이 없을 때만 쓴다.
+  /// 같은 유형에 여러 장이면 숙소마다 고르게 나눠 준다.
+  String? get aiPhoto {
+    final l = localPhotos['types/${typeFile(type)}'] ?? localPhotos['types/기타'];
+    if (l == null || l.isEmpty) return null;
+    return l[id.hashCode.abs() % l.length];
+  }
+
   int get roomCount => western + korean;
 
   /// 판정: 운영자 정책이 있으면 그 값, 없으면 추가 확인 필요.
@@ -253,7 +333,8 @@ class Stay {
   int get s => scores.fold(0, (a, x) => a + x.$2);
 
   /// 공공데이터의 양실·한실 수로 만든 객실 유형.
-  late final List<Room> rooms = _rooms();
+  /// 정책(최대 인원)이 바뀌면 바로 반영되도록 매번 만든다.
+  List<Room> get rooms => _rooms();
 
   List<Room> _rooms() {
     final base = price;
@@ -265,7 +346,7 @@ class Stay {
           z: '26㎡',
           bd: '퀸 1 · 싱글 1',
           b: 2,
-          m: 4,
+          m: policy?.maxPeople ?? 4,
           price: base,
           am: western > 0 ? '양실 $western실 · 에어컨 · 욕실' : '에어컨 · 욕실',
           pal: const [Color(0xFFEEF3F8), Color(0xFFD2BD97), Color(0xFF4F7AA3)],
@@ -277,7 +358,7 @@ class Stay {
           z: '33㎡',
           bd: '온돌 침구 6채',
           b: 4,
-          m: 6,
+          m: policy?.maxPeople ?? 6,
           price: base + 15000,
           am: '한실 $korean실 · 취사 · 에어컨',
           pal: const [Color(0xFFF1E5D0), Color(0xFFCFA56A), Color(0xFF8A5A2B)],
@@ -313,6 +394,7 @@ String fmtTel(String t) {
 // ───────────────────────── 저장소 ─────────────────────────
 
 const csvAsset = 'assets/data/gangneung_lodging.csv';
+const surveyAsset = 'assets/data/stay_survey.csv';
 
 /// 공공데이터 CSV에서 읽은 숙소 전체.
 class StayDb {
@@ -321,8 +403,48 @@ class StayDb {
 
   static Future<void> load([AssetBundle? bundle]) async {
     if (all.isNotEmpty) return;
-    final text = await (bundle ?? rootBundle).loadString(csvAsset);
-    loadCsv(text);
+    final b = bundle ?? rootBundle;
+    loadCsv(await b.loadString(csvAsset));
+    loadSurvey(await b.loadString(surveyAsset));
+    await loadLocalPhotos(b);
+  }
+
+  static int surveyMatched = 0, surveyAdded = 0;
+
+  /// 숙소데이터.csv (청소년 투숙 정책 조사)를 붙인다.
+  static void loadSurvey(String text) {
+    final (m, a) = applySurvey(all, parseSurvey(text));
+    surveyMatched = m;
+    surveyAdded = a;
+    sort();
+  }
+
+  /// 조사 데이터를 떼어 낸다 (공공데이터만으로 시험할 때).
+  static void clearSurvey() {
+    all.removeWhere((s) => s.source == 'survey');
+    for (final s in all) {
+      s.surveyId = null;
+    }
+    surveyPolicies.clear();
+    surveyMatched = surveyAdded = 0;
+    sort();
+  }
+
+  /// assets/photos/ 의 사진 파일을 이름(숙소ID·사업장명)별로 모은다.
+  static Future<void> loadLocalPhotos(AssetBundle b) async {
+    localPhotos.clear();
+    try {
+      final m = await AssetManifest.loadFromAssetBundle(b);
+      final re = RegExp(
+        r'^assets/photos/(.+?)(?:_\d+)?\.(jpe?g|png|webp)$',
+        caseSensitive: false,
+      );
+      final files = m.listAssets().where(re.hasMatch).toList()..sort();
+      for (final f in files) {
+        final key = Uri.decodeComponent(re.firstMatch(f)!.group(1)!);
+        localPhotos.putIfAbsent(key, () => []).add(f);
+      }
+    } catch (_) {}
   }
 
   static void loadCsv(String text) {
