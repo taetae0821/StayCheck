@@ -317,12 +317,18 @@ class _AdminAccountsState extends State<AdminAccountsScreen> {
               Field(
                 '담당 숙소',
                 ChoiceGroup(
-                  options: [
-                    for (final x in stays)
-                      if (stayByName(x.n) != null &&
-                          demoStayNames.contains(x.n))
-                        x.n,
-                  ],
+                  // 아직 운영자가 없고 입실 가능·조건부로 확인된 숙소 (최대 20곳)
+                  options: {
+                    stay,
+                    ...stays
+                        .where(
+                          (x) =>
+                              !s.operatedStays.contains(x.n) &&
+                              (x.v == V.ok || x.v == V.co),
+                        )
+                        .map((x) => x.n)
+                        .take(20),
+                  }.toList(),
                   isOn: (v) => stay == v,
                   onTap: (v) => setState(() => stay = v),
                 ),

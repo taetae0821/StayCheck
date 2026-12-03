@@ -22,6 +22,7 @@ class DetailScreen extends StatelessWidget {
     final p = context.pal;
     final st = s.stay, r = s.room;
     final can = s.canBook;
+    final inApp = s.bookable(st);
     final pol = st.policy;
 
     return Scaffold(
@@ -84,6 +85,31 @@ class DetailScreen extends StatelessWidget {
                             size: 12,
                           ),
                           _VerdictCard(st: st, sub: _vt[st.v]!),
+                          if (!inApp)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 10),
+                              child: InfoBox(
+                                color: p.pe,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      '이 숙소는 저희 앱으로 예약할 수 없습니다',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      st.tel.isEmpty
+                                          ? '숙소 운영자가 StayCheck에 가입하지 않아 동의서 확인과 결제를 앱에서 할 수 없어요. 숙소에 직접 문의해 주세요.'
+                                          : '숙소 운영자가 StayCheck에 가입하지 않아 동의서 확인과 결제를 앱에서 할 수 없어요. 숙소에 직접 문의해 주세요 (${st.tel}).',
+                                      style: const TextStyle(fontSize: 13),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
                           _ScoreCard(st: st),
                           AiNote(
                             'AI 요약',
@@ -192,7 +218,7 @@ class DetailScreen extends StatelessWidget {
               Expanded(
                 flex: 2,
                 child: Btn(
-                  '동의서 링크 만들기',
+                  inApp ? '동의서 링크 만들기' : '앱 예약 불가',
                   margin: EdgeInsets.zero,
                   onTap: can ? () => go(context, 't-req') : null,
                 ),

@@ -173,7 +173,7 @@ create policy "stays: 누구나 조회" on public.stays for select using (true);
 drop policy if exists "stays: 운영자·관리자 등록" on public.stays;
 create policy "stays: 운영자·관리자 등록" on public.stays
   for insert with check (public.is_admin() or public.is_operator());
-
+  
 drop policy if exists "stays: 등록자·관리자 수정" on public.stays;
 create policy "stays: 등록자·관리자 수정" on public.stays
   for update using (created_by = auth.uid() or public.is_admin());
@@ -198,6 +198,17 @@ create policy "inquiries: 작성자·담당 운영자·관리자 조회" on publ
 drop policy if exists "inquiries: 담당 운영자·관리자 답변" on public.inquiries;
 create policy "inquiries: 담당 운영자·관리자 답변" on public.inquiries
   for update using (public.owns_stay(stay_name) or public.is_admin());
+
+-- ───────────────── 운영자가 연결된 숙소 (앱 예약 가능) ─────────────────
+-- 학생 앱이 '이 숙소는 앱으로 예약할 수 없습니다'를 판단할 때 쓴다.
+-- profiles 는 본인·관리자만 볼 수 있어서, 숙소 이름만 돌려주는 함수로 공개한다.
+create or replace function public.operated_stays() returns setof text
+language sql stable security definer set search_path = public as $$
+  select stay_name from profiles where role = 'operator' and stay_name is not null
+  union
+  select name from stays;
+$$;
+grant execute on function public.operated_stays() to anon, authenticated;
 
 -- ───────────────── 예약 (reservations) ─────────────────
 -- 보호자 동의 → 운영자 승인 → 결제가 끝나면 학생 앱이 만든다.

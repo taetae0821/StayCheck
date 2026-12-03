@@ -611,7 +611,25 @@ Stay? stayByName(String n) => stays.where((s) => s.n == n).firstOrNull;
 const featuredName = '경포비치호텔';
 
 /// 시연용 운영자 계정이 맡을 수 있는 숙소 (모두 강릉 공공데이터에 있는 숙소)
-const demoStayNames = [featuredName, '호텔야자 강릉역점', '스테이안목을담다', '씨윈드경포(Seawind)'];
+/// 시연 운영자: (이름, 이메일, 맡은 숙소). 숙소데이터에서 입실 가능·조건부 숙소를
+/// 유형이 섞이게 골랐다. DB 모드 계정도 같은 이메일로 만든다 (비밀번호 stay1234).
+const demoOperators = [
+  ('김사장', 'gyeongpo@mail.com', featuredName),
+  ('이사장', 'yaja@mail.com', '호텔야자 강릉역점'),
+  ('박지훈', 'op1@stay.check', '씨마크호텔'),
+  ('최유진', 'op2@stay.check', '강릉관광호텔'),
+  ('정민수', 'op3@stay.check', '호텔주노'),
+  ('강서윤', 'op4@stay.check', '썬옥(SUNOK)'),
+  ('조현우', 'op5@stay.check', '강릉솔게스트하우스'),
+  ('윤지아', 'op6@stay.check', '아미카사펜션'),
+  ('장도현', 'op7@stay.check', '산타비치펜션'),
+  ('임하은', 'op8@stay.check', '크레도펜션'),
+  ('한승민', 'op9@stay.check', '더강문풀빌라'),
+  ('오수아', 'op10@stay.check', '그린피스모텔'),
+];
+
+/// 시연용 운영자 계정이 맡는 숙소 (모두 강릉 공공데이터에 있는 숙소)
+final demoStayNames = [for (final o in demoOperators) o.$3];
 
 const inquiryQuestions = [
   '보호자 미동행 고등학생 숙박 가능 여부',

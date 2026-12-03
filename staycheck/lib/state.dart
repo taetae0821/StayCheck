@@ -287,9 +287,9 @@ class AppState extends ChangeNotifier {
     );
     policySaved = '';
     accounts = [
-      OpAccount('김사장', 'gyeongpo@mail.com', '경포비치호텔', '1234'),
-      OpAccount('이사장', 'yaja@mail.com', '호텔야자 강릉역점', '1234'),
+      for (final (n, e, st) in demoOperators) OpAccount(n, e, st, '1234'),
     ];
+    operated = {};
   }
 
   /// 시연 모드에서 운영자 화면에 보일 예약 (DB 모드는 DB에서 읽는다)
@@ -392,7 +392,27 @@ class AppState extends ChangeNotifier {
   /// 1박 요금: 객실 요금 × 필요한 객실 수
   String get price => won(room.price * (roomsNeeded ?? 1));
 
-  bool get canBook => (stay.v == V.ok || stay.v == V.co) && roomsNeeded != null;
+  bool get canBook =>
+      bookable(stay) &&
+      (stay.v == V.ok || stay.v == V.co) &&
+      roomsNeeded != null;
+
+  /// DB 모드: 운영자가 연결된 숙소 이름 (DB의 operated_stays 함수가 알려 준다)
+  late Set<String> operated;
+
+  /// 운영자가 연결된 숙소: 관리자가 맡긴 숙소 + 운영자가 앱에서 등록한 숙소.
+  /// 운영자가 없으면 동의서를 승인할 사람이 없어 앱으로 예약할 수 없다.
+  Set<String> get operatedStays => {
+    if (online)
+      ...operated
+    else
+      for (final a in accounts)
+        if (a.stay.isNotEmpty) a.stay,
+    for (final s in stays)
+      if (s.source == 'operator') s.n,
+  };
+
+  bool bookable(Stay s) => operatedStays.contains(s.n);
 
   /// 검색 조건(판정·지역·유형·1인 예산)에 맞는 숙소.
   List<Stay> get filtered {
@@ -477,6 +497,7 @@ class AppState extends ChangeNotifier {
     if (b == null) return null;
     await bg((b) => loadPolicies());
     await bg((b) => loadRegistered());
+    await bg((b) => loadOperated());
     if (!b.signedIn) return null;
     try {
       return await afterLogin();
@@ -521,6 +542,7 @@ class AppState extends ChangeNotifier {
     if (b == null) return;
     await loadPolicies();
     await loadRegistered();
+    await loadOperated();
     if (userEmail != null) {
       fav = {for (final id in await b.favorites()) id: true};
     }
@@ -568,6 +590,11 @@ class AppState extends ChangeNotifier {
         for (final e in rows.entries) e.key: StayPolicy.fromJson(e.value),
       });
     StayDb.sort();
+    notifyListeners();
+  }
+
+  Future<void> loadOperated() async {
+    operated = (await backend!.operatedStays()).toSet();
     notifyListeners();
   }
 

@@ -97,6 +97,12 @@ class Backend {
   Future<void> removeOperator(String id) =>
       db.rpc('remove_operator', params: {'p_id': id});
 
+  /// 운영자가 연결된 숙소 이름 (로그인 없이도 볼 수 있는 DB 함수)
+  Future<List<String>> operatedStays() async {
+    final r = await db.rpc('operated_stays');
+    return [for (final x in (r as List)) '$x'];
+  }
+
   // ── 운영자 등록 숙소 ──
 
   Future<List<Map<String, dynamic>>> registeredStays() =>

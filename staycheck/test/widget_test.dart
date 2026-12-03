@@ -614,4 +614,20 @@ void main() {
     expect(find.text(featuredName), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+  testWidgets('운영자가 없는 숙소는 앱으로 예약할 수 없다고 안내한다', (tester) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final s = AppState();
+    final no = stays.firstWhere((x) => !s.bookable(x));
+    expect(s.bookable(stayByName(featuredName)!), isTrue);
+    expect(s.operatedStays.length, demoOperators.length);
+    s.cur = no.id;
+    expect(s.canBook, isFalse);
+    await tester.pumpWidget(StayCheckApp(state: s, initialRoute: 'detail'));
+    await tester.pumpAndSettle();
+    expect(find.text('이 숙소는 저희 앱으로 예약할 수 없습니다'), findsOneWidget);
+    expect(find.text('앱 예약 불가'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
