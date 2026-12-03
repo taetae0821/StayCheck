@@ -6,25 +6,34 @@ import '../state.dart';
 import 'kit.dart';
 import 'ui.dart';
 
-/// 숙소 목록 한 줄: 사진 · 이름 · 판정 · 위치 · 태그 · 요금.
+/// 숙소 목록 한 줄: 사진 · 이름 · 판정 · 위치 · 조건 · 요금.
 class StayRow extends StatelessWidget {
   final Stay stay;
   const StayRow(this.stay, {super.key});
+
+  static const _radius = 12.0; // 썸네일·행 탭 영역
+  static const _maxTags = 2;
 
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
     final s = context.s;
+    final tags = stay.f
+        .split(' · ')
+        .where((t) => t.trim().isNotEmpty)
+        .take(_maxTags)
+        .toList();
+
     return Opacity(
-      opacity: stay.v == V.no ? .7 : 1,
+      opacity: stay.v == V.no ? .75 : 1,
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(_radius),
         onTap: () {
           s.update(() => s.cur = stay.id);
           go(context, 'detail');
         },
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 10),
+          padding: const EdgeInsets.symmetric(vertical: 16),
           decoration: BoxDecoration(
             border: Border(bottom: BorderSide(color: p.bd)),
           ),
@@ -32,30 +41,29 @@ class StayRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SizedBox(
-                width: 76,
-                height: 76,
+                width: 96,
+                height: 96,
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(_radius),
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
                       StayPhoto(stay),
                       Positioned(
-                        left: 4,
-                        top: 4,
-                        child: HeartBtn(stay.id, size: 24),
+                        right: 6,
+                        top: 6,
+                        child: HeartBtn(stay.id, size: 28),
                       ),
                     ],
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
                           child: Text(
@@ -64,17 +72,18 @@ class StayRow extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontWeight: FontWeight.w800,
-                              fontSize: 14.5,
+                              fontSize: 15.5,
+                              letterSpacing: -.3,
                             ),
                           ),
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 8),
                         VPill(stay.v),
                       ],
                     ),
-                    const SizedBox(height: 2),
-                    IconText(Icons.place_outlined, stay.loc, size: 12),
-                    const SizedBox(height: 5),
+                    const SizedBox(height: 4),
+                    IconText(Icons.place_outlined, stay.loc, size: 12.5),
+                    const SizedBox(height: 8),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
@@ -82,40 +91,23 @@ class StayRow extends StatelessWidget {
                           child: Wrap(
                             spacing: 4,
                             runSpacing: 4,
-                            children: [
-                              for (final t in stay.f.split(' · '))
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 1,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: p.mu.withValues(alpha: .08),
-                                    borderRadius: BorderRadius.circular(5),
-                                  ),
-                                  child: Text(
-                                    t,
-                                    style: TextStyle(
-                                      fontSize: 10.5,
-                                      color: p.mu,
-                                    ),
-                                  ),
-                                ),
-                            ],
+                            children: [for (final t in tags) _Tag(t)],
                           ),
                         ),
+                        const SizedBox(width: 8),
                         Text.rich(
                           TextSpan(
                             children: [
                               TextSpan(
                                 text: '1박 ',
-                                style: TextStyle(fontSize: 11, color: p.mu),
+                                style: TextStyle(fontSize: 11.5, color: p.mu),
                               ),
                               TextSpan(
                                 text: '${stay.p}원',
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w800,
-                                  fontSize: 15,
+                                  fontSize: 16,
+                                  letterSpacing: -.3,
                                 ),
                               ),
                             ],
@@ -130,6 +122,24 @@ class StayRow extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _Tag extends StatelessWidget {
+  final String text;
+  const _Tag(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: p.mu.withValues(alpha: .08),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(text, style: TextStyle(fontSize: 11, color: p.mu)),
     );
   }
 }

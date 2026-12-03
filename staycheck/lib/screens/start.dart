@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-
+import 'package:flutter_svg/flutter_svg.dart';
 import '../nav.dart';
 import '../state.dart';
 import '../theme.dart';
@@ -12,23 +12,13 @@ class LogoMark extends StatelessWidget {
   const LogoMark({super.key, this.size = 72});
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    alignment: Alignment.center,
-    decoration: BoxDecoration(
-      color: deep,
-      borderRadius: BorderRadius.circular(size * .27),
-      boxShadow: [
-        BoxShadow(
-          color: deep.withValues(alpha: .25),
-          blurRadius: size * .4,
-          offset: Offset(0, size * .12),
-        ),
-      ],
-    ),
-    child: Icon(Icons.check_rounded, size: size * .66, color: Pal.light.ac),
-  );
+  Widget build(BuildContext context) {
+    return SvgPicture.asset(
+      'assets/images/logo.svg',
+      width: size * 2.5,
+      fit: BoxFit.contain,
+    );
+  }
 }
 
 /// 로딩 화면: 로고를 띄우고 관광공사 사진 정보를 불러온 뒤 시작 화면으로 간다.
@@ -105,15 +95,6 @@ class _SplashScreenState extends State<SplashScreen>
                 opacity: fade,
                 child: Column(
                   children: [
-                    const Text(
-                      'StayCheck',
-                      style: TextStyle(
-                        fontSize: 30,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -.8,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
                     Text(
                       '청소년도 안심하고 묵을 수 있는 숙소',
                       style: TextStyle(color: p.mu, fontSize: 14),
@@ -170,17 +151,6 @@ class _StartScreenState extends State<StartScreen> {
       children: [
         const Center(child: LogoMark(size: 64)),
         const SizedBox(height: 16),
-        const Center(
-          child: Text(
-            'StayCheck',
-            style: TextStyle(
-              fontSize: 26,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -.6,
-            ),
-          ),
-        ),
-        const SizedBox(height: 4),
         Muted(
           '청소년 숙박 가능 여부부터 보호자 동의까지\n한 번에 확인하세요',
           align: TextAlign.center,

@@ -190,12 +190,15 @@ class _StatusScreenState extends State<StatusScreen> {
   Widget build(BuildContext context) {
     final s = context.s;
     final p = context.pal;
+
     final (V av, String at) = switch (s.appr) {
       1 => (V.ok, '승인'),
       2 => (V.no, '반려'),
       _ => s.submitted ? (V.co, '확인 중') : (V.pe, '대기'),
     };
+
     (V, String) done(bool b) => b ? (V.ok, '완료') : (V.pe, '대기');
+
     final items = [
       ('링크 보내기', done(s.linkMade), s.linkMade),
       ('보호자 본인확인', done(s.auth), s.auth),
@@ -203,12 +206,44 @@ class _StatusScreenState extends State<StatusScreen> {
       ('운영자 승인', (av, at), s.appr == 1),
       ('숙박 결제', done(s.paid), s.paid),
     ];
+
     final cur = items.indexWhere((x) => !x.$3);
 
     return AppPage(
       top: TopBar('내 요청', sub: s.stay.n),
       bottom: const RoleTabs('u', 't-status'),
       children: [
+        // 요청 요약
+        CardBox(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      '요청 진행 현황',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  VPill(av, at),
+                ],
+              ),
+              const SizedBox(height: 14),
+              KVTable([
+                ('숙소', s.stay.n),
+                ('객실', s.room.n),
+                ('일정', s.dateText),
+                ('인원', '${s.ppl}명'),
+              ]),
+            ],
+          ),
+        ),
+
+        // 현재 상태 안내
         if (s.appr == 2)
           InfoBox(
             color: p.no,
@@ -235,11 +270,19 @@ class _StatusScreenState extends State<StatusScreen> {
           )
         else
           InfoBox.text('보호자가 동의서를 내고 운영자가 승인하면 결제할 수 있어요.'),
+
+        // 진행 타임라인
         CardBox(
           margin: const EdgeInsets.only(top: 8),
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              const Text(
+                '진행 단계',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 8),
               for (var i = 0; i < items.length; i++)
                 _Step(
                   label: items[i].$1,
@@ -251,21 +294,15 @@ class _StatusScreenState extends State<StatusScreen> {
             ],
           ),
         ),
+
+        // 동의서 링크
         if (s.linkMade)
           CardBox(
-            margin: const EdgeInsets.only(top: 12),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            margin: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.all(12),
             child: Row(
               children: [
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: p.ac.withValues(alpha: .45),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(Icons.link, size: 18, color: deep),
-                ),
+                Icon(Icons.link, color: p.mu, size: 21),
                 const SizedBox(width: 10),
                 const Expanded(
                   child: Column(
@@ -289,27 +326,15 @@ class _StatusScreenState extends State<StatusScreen> {
                     );
                     if (mounted) setState(() => copied = true);
                   },
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: p.tx,
-                    side: BorderSide(color: p.tx),
-                    minimumSize: const Size(60, 34),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  child: Text(
-                    copied ? '복사됨' : '링크 복사',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 12,
-                    ),
-                  ),
+                  child: Text(copied ? '복사됨' : '링크 복사'),
                 ),
               ],
             ),
           ),
-        const SizedBox(height: 6),
+
+        const SizedBox(height: 8),
+
+        // 결제 버튼
         if (s.appr == 2)
           Btn(
             '동의서 다시 작성',
@@ -332,6 +357,7 @@ class _StatusScreenState extends State<StatusScreen> {
             s.paid ? '결제 완료' : '숙박 결제하기',
             onTap: s.appr == 1 && !s.paid ? () => go(context, 't-pay') : null,
           ),
+
         Center(
           child: LinkBtn(
             '진행 상태 새로고침',
@@ -339,6 +365,7 @@ class _StatusScreenState extends State<StatusScreen> {
             onTap: () => s.update(),
           ),
         ),
+
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -360,11 +387,13 @@ class _StatusScreenState extends State<StatusScreen> {
 }
 
 /// 진행 단계 한 줄: 동그라미(완료·현재·대기) + 세로선 + 이름 + 배지
+
 class _Step extends StatelessWidget {
   final String label;
   final (V, String) pill;
-  final int state; // 0 대기, 1 현재, 2 완료
+  final int state;
   final bool first, last;
+
   const _Step({
     required this.label,
     required this.pill,
@@ -376,23 +405,32 @@ class _Step extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    final line = p.mu.withValues(alpha: .35);
-    return IntrinsicHeight(
+    final line = p.mu.withValues(alpha: .3);
+
+    return SizedBox(
+      height: 48,
       child: Row(
         children: [
           SizedBox(
             width: 24,
-            child: Column(
+            child: Stack(
+              alignment: Alignment.center,
               children: [
-                Expanded(
-                  child: Container(
-                    width: 2,
-                    color: first ? Colors.transparent : line,
+                if (!first)
+                  Positioned(
+                    top: 0,
+                    bottom: 24,
+                    child: Container(width: 2, color: line),
                   ),
-                ),
+                if (!last)
+                  Positioned(
+                    top: 24,
+                    bottom: 0,
+                    child: Container(width: 2, color: line),
+                  ),
                 Container(
-                  width: 22,
-                  height: 22,
+                  width: 19,
+                  height: 19,
                   decoration: BoxDecoration(
                     color: state == 2 ? p.pr : p.card,
                     shape: BoxShape.circle,
@@ -401,41 +439,34 @@ class _Step extends StatelessWidget {
                       width: 2,
                     ),
                   ),
-                  child: switch (state) {
-                    2 => Icon(Icons.check, size: 14, color: p.onpr),
-                    1 => Center(
-                      child: Container(
-                        width: 7,
-                        height: 7,
-                        decoration: BoxDecoration(
-                          color: p.pr,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    ),
-                    _ => null,
-                  },
-                ),
-                Expanded(
-                  child: Container(
-                    width: 2,
-                    color: last ? Colors.transparent : line,
-                  ),
+                  child: state == 2
+                      ? Icon(Icons.check, size: 12, color: p.onpr)
+                      : state == 1
+                      ? Center(
+                          child: Container(
+                            width: 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              color: p.pr,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        )
+                      : null,
                 ),
               ],
             ),
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: state == 0 ? FontWeight.w500 : FontWeight.w700,
-                  color: state == 0 ? p.mu : p.tx,
-                ),
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: state == 1 || state == 2
+                    ? FontWeight.w700
+                    : FontWeight.w500,
+                color: state == 0 ? p.mu : p.tx,
               ),
             ),
           ),

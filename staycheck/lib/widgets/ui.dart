@@ -15,6 +15,9 @@ class AppPage extends StatelessWidget {
   final Widget? band, top, header, bottom;
   final List<Widget> children;
   final EdgeInsets padding;
+
+  /// 지정하면 그라디언트 대신 단색 배경. 기본값(null)은 기존과 동일.
+  final Color? flat;
   const AppPage({
     super.key,
     this.band,
@@ -23,6 +26,7 @@ class AppPage extends StatelessWidget {
     this.bottom,
     required this.children,
     this.padding = const EdgeInsets.fromLTRB(20, 16, 20, 28),
+    this.flat,
   });
 
   @override
@@ -30,14 +34,16 @@ class AppPage extends StatelessWidget {
     final p = context.pal;
     return Scaffold(
       body: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [p.grad0, p.grad1, p.bg],
-            stops: const [0, .28, .62],
-          ),
-        ),
+        decoration: flat != null
+            ? BoxDecoration(color: flat)
+            : BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [p.grad0, p.grad1, p.bg],
+                  stops: const [0, .28, .62],
+                ),
+              ),
         child: Column(
           children: [
             ?band,
@@ -227,7 +233,7 @@ class Btn extends StatelessWidget {
     final dis = onTap == null;
     final bg = dis ? p.disBg : (secondary ? p.card : p.ac);
     final fg = dis ? p.disFg : (secondary ? p.tx : deep);
-    final bd = dis ? p.disBd : (secondary ? p.tx : Colors.transparent);
+    final bd = dis ? p.disBd : (secondary ? p.bd : Colors.transparent);
     final text = Text(
       label,
       textAlign: TextAlign.center,
@@ -859,7 +865,16 @@ class Disclaimer extends StatelessWidget {
 class RoleTabs extends StatelessWidget {
   final String role; // u, o, a
   final String current;
-  const RoleTabs(this.role, this.current, {super.key});
+
+  /// true면 선택 탭을 알약 대신 채운 아이콘 + 진한 색으로만 표시.
+  final bool calm;
+  const RoleTabs(this.role, this.current, {super.key, this.calm = false});
+
+  static const _filled = {
+    'home': Icons.home,
+    't-status': Icons.assignment_turned_in,
+    'login': Icons.person,
+  };
 
   static const _tabs = {
     'u': [
@@ -917,13 +932,13 @@ class RoleTabs extends StatelessWidget {
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
-                            color: r == current ? p.ac : null,
+                            color: r == current && !calm ? p.ac : null,
                             borderRadius: BorderRadius.circular(999),
                           ),
                           child: Icon(
-                            icon,
+                            calm && r == current ? (_filled[r] ?? icon) : icon,
                             size: 22,
-                            color: r == current ? ink : p.mu,
+                            color: r == current ? (calm ? p.tx : ink) : p.mu,
                           ),
                         ),
                         const SizedBox(height: 1),
