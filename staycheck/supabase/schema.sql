@@ -193,6 +193,32 @@ drop policy if exists "inquiries: 담당 운영자·관리자 답변" on public.
 create policy "inquiries: 담당 운영자·관리자 답변" on public.inquiries
   for update using (public.owns_stay(stay_name) or public.is_admin());
 
+-- ───────────────── 예약 (reservations) ─────────────────
+-- 보호자 동의 → 운영자 승인 → 결제가 끝나면 학생 앱이 만든다.
+create table if not exists public.reservations (
+  id bigint generated always as identity primary key,
+  user_id uuid not null default auth.uid() references public.profiles on delete cascade,
+  stay_id text not null,
+  stay_name text not null,
+  room text not null default '',
+  check_in date not null,
+  nights int not null default 1 check (nights >= 1),
+  guests text[] not null default '{}',   -- 투숙객 이름 (첫 번째가 예약한 학생)
+  price int not null default 0,
+  created_at timestamptz not null default now()
+);
+alter table public.reservations enable row level security;
+
+drop policy if exists "reservations: 예약자·담당 운영자·관리자 조회" on public.reservations;
+create policy "reservations: 예약자·담당 운영자·관리자 조회" on public.reservations
+  for select using (
+    user_id = auth.uid() or public.owns_stay(stay_name) or public.is_admin()
+  );
+
+drop policy if exists "reservations: 본인 예약" on public.reservations;
+create policy "reservations: 본인 예약" on public.reservations
+  for insert with check (user_id = auth.uid());
+
 -- ───────────────── 첫 관리자 지정 ─────────────────
 -- 앱에서 관리자로 쓸 이메일로 먼저 회원가입한 뒤, 아래 줄의 이메일을 바꿔 실행:
 -- update public.profiles set role = 'admin' where email = '관리자이메일@example.com';

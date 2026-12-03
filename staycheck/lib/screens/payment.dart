@@ -50,7 +50,7 @@ class PayCheckScreen extends StatelessWidget {
                 ],
               ),
               KVTable([
-                ('이용일', '11.21 ~ 11.22 (1박)'),
+                ('이용일', s.dateText),
                 ('인원', '${s.ppl}명 (객실 기준 요금)'),
                 (
                   '숙박비',
@@ -118,6 +118,7 @@ bool pressPinKey(AppState s, String d) {
       } else {
         s.pinMsg = '';
         s.paid = true;
+        s.book();
         done = true;
       }
       s.pin = '';
@@ -269,12 +270,27 @@ class PayDoneScreen extends StatelessWidget {
           align: TextAlign.center,
           size: 15,
         ),
+        if (s.myReservations.isNotEmpty) ...[
+          const H2('예약 내용', margin: EdgeInsets.only(top: 28, bottom: 4)),
+          CardBox(
+            child: KVTable([
+              ('숙소', '${s.stay.n} · ${s.room.n}'),
+              ('일정', s.dateText),
+              ('투숙객', '${s.guests.join(', ')} (${s.guests.length}명)'),
+            ]),
+          ),
+        ],
         const H2('이제 할 일', margin: EdgeInsets.only(top: 28, bottom: 10)),
         const Text('· 필요 서류 준비 (보호자 동의서·신분증 사본)'),
         const SizedBox(height: 10),
         const Text('· 환불 마감 11.14 확인'),
         const SizedBox(height: 10),
-        Btn('내 요청으로 돌아가기', onTap: () => go(context, 't-status')),
+        Btn('내 예약 보기', onTap: () => go(context, 'my-bookings')),
+        Btn(
+          '내 요청으로 돌아가기',
+          secondary: true,
+          onTap: () => go(context, 't-status'),
+        ),
         Btn('홈으로', secondary: true, onTap: () => go(context, 'home')),
       ],
     );

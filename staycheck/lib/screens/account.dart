@@ -189,6 +189,11 @@ class _Profile extends StatelessWidget {
         else
           for (final x in favs) StayRow(x),
         const H2('바로가기'),
+        Btn(
+          '내 예약${s.myReservations.isEmpty ? '' : ' ${s.myReservations.length}건'}',
+          secondary: true,
+          onTap: () => go(context, 'my-bookings'),
+        ),
         Btn('내 요청', secondary: true, onTap: () => go(context, 't-status')),
         Btn('내 문의', secondary: true, onTap: () => go(context, 't-inq')),
         Btn(

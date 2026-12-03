@@ -20,17 +20,117 @@ class ConsentRequestScreen extends StatefulWidget {
 class _ConsentRequestScreenState extends State<ConsentRequestScreen> {
   bool copied = false;
 
+  Future<void> _pickDate(AppState s) async {
+    final today = dateOnly(DateTime.now());
+    final d = await showDatePicker(
+      context: context,
+      initialDate: s.checkIn.isBefore(today) ? today : s.checkIn,
+      firstDate: today,
+      lastDate: today.add(const Duration(days: 365)),
+      helpText: '체크인 날짜',
+    );
+    if (d != null) s.update(() => s.checkIn = dateOnly(d));
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.s;
+    final p = context.pal;
+    // 인원 수만큼 이름 칸을 맞춘다 (알림 없이 고치기만 해서 그리는 중에 해도 된다).
+    if (s.guests.length != s.ppl) s.fitGuests();
+    // 링크를 만든 뒤에는 일정·투숙객을 바꾸지 않는다.
+    final editable = !s.linkMade;
+    final namesOk =
+        s.guests.length == s.ppl && s.guests.every((g) => g.trim().isNotEmpty);
+    final fits = s.room.roomsFor(s.ppl, s.stay.policy) != null;
+    Widget stepper(String label, int v, void Function(int) set, int min) => Row(
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+        ),
+        SquareBtn(
+          label: '$label 줄이기',
+          size: 36,
+          onTap: () {
+            if (v > min) s.update(() => set(v - 1));
+          },
+          child: const Text('−', style: TextStyle(fontSize: 18)),
+        ),
+        SizedBox(
+          width: 52,
+          child: Text(
+            label == '박 수' ? '$v박' : '$v명',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+        ),
+        SquareBtn(
+          label: '$label 늘리기',
+          size: 36,
+          onTap: () => s.update(() => set(v + 1)),
+          child: const Text('+', style: TextStyle(fontSize: 18)),
+        ),
+      ],
+    );
     return AppPage(
       top: const TopBar('보호자 동의서 작성', back: 'detail'),
       children: [
+        if (editable) ...[
+          const H2('예약 정보'),
+          CardBox(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        '체크인',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => _pickDate(s),
+                      icon: const Icon(Icons.calendar_today, size: 16),
+                      label: Text(dayLabel(s.checkIn)),
+                    ),
+                  ],
+                ),
+                stepper('박 수', s.nights, (v) => s.nights = v, 1),
+                const SizedBox(height: 8),
+                stepper('인원', s.ppl, (v) {
+                  s.ppl = v;
+                  s.pplSet = true;
+                  s.fitGuests();
+                }, 1),
+              ],
+            ),
+          ),
+          const H2('투숙객 이름'),
+          const Muted('함께 묵는 사람 모두의 이름을 적어 주세요. 숙소 운영자에게 전달돼요.'),
+          for (var i = 0; i < s.guests.length; i++)
+            Field(
+              i == 0 ? '투숙객 1 (예약자)' : '투숙객 ${i + 1}',
+              TextIn(
+                value: s.guests[i],
+                onChanged: (v) => s.update(() => s.guests[i] = v),
+              ),
+            ),
+          if (!fits)
+            InfoBox.text(
+              '이 객실은 최대 ${s.room.m}명이라 ${s.ppl}명은 묵을 수 없어요. 인원을 줄여 주세요.',
+              color: p.no,
+            ),
+        ],
         CardBox(
           child: KVTable([
             ('숙소', '${s.stay.n} · ${s.room.n}'),
-            ('일정', '11.21 ~ 11.22 (1박)'),
+            ('일정', s.dateText),
             ('인원', '${s.ppl}명'),
+            if (!editable) ('투숙객', s.guests.join(', ')),
           ]),
         ),
         InfoBox.text('보호자가 휴대폰 본인확인을 하고 가족관계증명서를 올려요. 운영자가 확인하면 결제할 수 있어요.'),
@@ -65,7 +165,12 @@ class _ConsentRequestScreenState extends State<ConsentRequestScreen> {
             onTap: () => go(context, 'g1'),
           ),
         ] else
-          Btn('동의서 링크 만들기', onTap: () => s.update(() => s.linkMade = true)),
+          Btn(
+            '동의서 링크 만들기',
+            onTap: namesOk && fits
+                ? () => s.update(() => s.linkMade = true)
+                : null,
+          ),
       ],
     );
   }

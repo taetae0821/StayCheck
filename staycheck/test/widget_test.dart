@@ -253,6 +253,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('동의서 링크 만들기'));
     await tester.pumpAndSettle();
+    // 투숙객 이름을 다 넣어야 링크를 만들 수 있다
+    expect(find.text('투숙객 이름'), findsOneWidget);
+    await tester.ensureVisible(find.text('동의서 링크 만들기'));
+    await tester.tap(find.text('동의서 링크 만들기'));
+    await tester.pumpAndSettle();
+    expect(s.linkMade, isFalse);
+    s.update(() => s.guests = ['이학생', '김친구', '박친구']);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('동의서 링크 만들기'));
     await tester.tap(find.text('동의서 링크 만들기'));
     await tester.pumpAndSettle();
     expect(s.linkMade, isTrue);
@@ -550,6 +559,59 @@ void main() {
     await tester.tap(find.textContaining('문의').first);
     await tester.pumpAndSettle();
     expect(find.text('답변 대기'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+  test('결제가 끝나면 예약이 생기고 회원·운영자 모두 볼 수 있다', () {
+    final s = AppState()..userEmail = 'student@stay.check';
+    final demo = s.reservationsFor(featuredName).length; // 시연 예약
+    s.cur = stayByName(featuredName)!.id;
+    s.ppl = 2;
+    s.nights = 2;
+    s.checkIn = DateTime(2030, 1, 10);
+    s.fitGuests();
+    expect(s.guests, ['이학생', '']);
+    s.guests[1] = '김친구';
+    for (final d in '123456'.split('')) {
+      pressPinKey(s, d);
+    }
+    expect(s.paid, isTrue);
+    expect(s.myReservations.length, 1);
+    final r = s.myReservations.first;
+    expect(r.dates, '01.10 ~ 01.12 (2박)');
+    expect(r.guests, ['이학생', '김친구']);
+    expect(r.people, 2);
+    // 운영자: 내 숙소 예약에 손님 이름·인원이 보인다
+    expect(s.reservationsFor(featuredName).length, demo + 1);
+    s.staff = 'gyeongpo@mail.com';
+    s.userEmail = null;
+    expect(s.myReservations, isEmpty); // 운영자는 회원 예약 목록이 아니다
+  });
+
+  testWidgets('운영자 숙소 화면 예약 탭: 날짜·투숙객·인원', (tester) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final s = AppState()
+      ..staff = 'gyeongpo@mail.com'
+      ..opCur = featuredName;
+    await tester.pumpWidget(StayCheckApp(state: s, initialRoute: 'op-stay'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('예약 2'));
+    await tester.pumpAndSettle();
+    expect(find.text('박민준, 최서연'), findsOneWidget);
+    expect(find.text('2명'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('회원 내 예약 화면', (tester) async {
+    final s = AppState()..userEmail = 'student@stay.check';
+    s.book();
+    await tester.pumpWidget(
+      StayCheckApp(state: s, initialRoute: 'my-bookings'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('다가오는 예약'), findsOneWidget);
+    expect(find.text(featuredName), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

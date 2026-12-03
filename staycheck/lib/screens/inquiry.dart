@@ -16,7 +16,7 @@ String draftInquiry(AppState s) {
     if (s.qs[3] && s.qOther.trim().isNotEmpty) s.qOther.trim(),
   ];
   final ask = picked.isEmpty ? '' : ' ${picked.join(', ')}도 알려 주세요.';
-  return '안녕하세요, ${s.stay.n} 담당자님. 11월 21일 ${s.lv} ${s.ppl}명이 보호자 없이 '
+  return '안녕하세요, ${s.stay.n} 담당자님. ${s.checkIn.month}월 ${s.checkIn.day}일 ${s.lv} ${s.ppl}명이 보호자 없이 '
       '1박 숙박이 가능한지 문의드립니다.$ask';
 }
 

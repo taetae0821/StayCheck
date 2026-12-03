@@ -5,6 +5,7 @@ import '../nav.dart';
 import '../state.dart';
 import '../widgets/kit.dart';
 import '../widgets/ui.dart';
+import 'bookings.dart';
 import 'guardian.dart';
 
 const adminEmail = 'admin@stay.check';
@@ -142,6 +143,14 @@ class OpHomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.s;
     final list = s.opStays;
+    final names = s.opStayNames;
+    final upcoming =
+        s.reservations
+            .where(
+              (r) => names.contains(r.stayName) && !r.isPast(DateTime.now()),
+            )
+            .toList()
+          ..sort((a, b) => a.checkIn.compareTo(b.checkIn));
     return AppPage(
       top: const TopBar('내 숙소'),
       bottom: const RoleTabs('o', 'op-home'),
@@ -158,6 +167,35 @@ class OpHomeScreen extends StatelessWidget {
             onTap: () => go(context, 'op-inq'),
           ),
         ]),
+        if (upcoming.isNotEmpty) ...[
+          const H2('다가오는 예약'),
+          for (final r in upcoming.take(3))
+            CardBox(
+              margin: const EdgeInsets.symmetric(vertical: 4),
+              onTap: () {
+                s.update(() => s.opCur = r.stayName);
+                go(context, 'op-stay');
+              },
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${dayLabel(r.checkIn)} · ${r.nights}박',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        Muted('${r.stayName} · ${r.room}'),
+                        Muted('${r.guests.join(', ')} (${r.people}명)'),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right),
+                ],
+              ),
+            ),
+        ],
         H2('숙소 ${list.length}곳'),
         if (list.isEmpty)
           const EmptyState('아직 숙소가 없어요', msg: '아래에서 숙소를 등록해 주세요.'),
@@ -219,6 +257,12 @@ class _OpStayScreenState extends State<OpStayScreen> {
     final s = context.s;
     final st = stayByName(s.opStay);
     final waiting = s.pendingInquiriesFor(s.opStay);
+    final booked = s
+        .reservationsFor(s.opStay)
+        .where((r) => !r.isPast(DateTime.now()))
+        .length;
+    final inqLabel = waiting > 0 ? '문의 $waiting' : '문의';
+    final bookLabel = booked > 0 ? '예약 $booked' : '예약';
     return AppPage(
       top: TopBar(s.opStay, back: 'op-home'),
       bottom: const RoleTabs('o', 'op-home'),
@@ -245,12 +289,26 @@ class _OpStayScreenState extends State<OpStayScreen> {
           ),
         const SizedBox(height: 8),
         Segmented(
-          options: ['정책 수정', waiting > 0 ? '문의 $waiting' : '문의'],
-          value: tab == '정책 수정' ? tab : (waiting > 0 ? '문의 $waiting' : '문의'),
-          onChanged: (v) => setState(() => tab = v.startsWith('문의') ? '문의' : v),
+          options: ['정책 수정', inqLabel, bookLabel],
+          value: switch (tab) {
+            '문의' => inqLabel,
+            '예약' => bookLabel,
+            _ => '정책 수정',
+          },
+          onChanged: (v) => setState(
+            () => tab = v.startsWith('문의')
+                ? '문의'
+                : v.startsWith('예약')
+                ? '예약'
+                : '정책 수정',
+          ),
         ),
         const SizedBox(height: 8),
-        if (tab == '정책 수정') const PolicyForm() else StayInquiries(s.opStay),
+        switch (tab) {
+          '문의' => StayInquiries(s.opStay),
+          '예약' => StayBookings(s.opStay),
+          _ => const PolicyForm(),
+        },
       ],
     );
   }
@@ -535,7 +593,7 @@ class OpRequestsScreen extends StatelessWidget {
                     },
                   ],
                 ),
-                Muted('11.21 ~ 11.22 · ${s.ppl}명 · ${s.stLevel}'),
+                Muted('${s.dateText} · ${s.ppl}명 · ${s.stLevel}'),
                 Muted(
                   '보호자 ${s.gName} (${s.gRel}) · 본인확인 ${s.auth ? '완료' : '미완료'}',
                 ),
@@ -582,7 +640,7 @@ class _OpRequestDetailState extends State<OpRequestDetailScreen> {
         KVTable([
           ('학생', '${s.stName} · 만 $age세 · ${s.stLevel}'),
           ('객실', '${s.stay.n} · ${s.room.n}'),
-          ('일정', '11.21 ~ 11.22 (1박)'),
+          ('일정', s.dateText),
           ('인원', '${s.ppl}명 · 보호자 미동행'),
         ]),
         const H2('보호자'),

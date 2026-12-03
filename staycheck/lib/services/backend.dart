@@ -1,5 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../state.dart' show Reservation;
+
 /// Supabase 연결 (계정 · 찜 · 정책 · 문의).
 ///
 /// 키는 코드에 넣지 않고 실행할 때 넘긴다:
@@ -118,6 +120,29 @@ class Backend {
       })
       .select()
       .single();
+
+  // ── 예약 ──
+
+  /// 내 예약 + (운영자) 내 숙소 예약. 볼 수 있는 범위는 DB 보안 규칙이 정한다.
+  Future<List<Map<String, dynamic>>> reservations() =>
+      db.from('reservations').select().order('check_in');
+
+  Future<int> addReservation(Reservation r) async {
+    final row = await db
+        .from('reservations')
+        .insert({
+          'stay_id': r.stayId,
+          'stay_name': r.stayName,
+          'room': r.room,
+          'check_in': r.checkIn.toIso8601String().substring(0, 10),
+          'nights': r.nights,
+          'guests': r.guests,
+          'price': r.price,
+        })
+        .select('id')
+        .single();
+    return (row['id'] as num).toInt();
+  }
 
   // ── 찜 ──
 

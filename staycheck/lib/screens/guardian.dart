@@ -75,7 +75,7 @@ class GuardIntroScreen extends StatelessWidget {
             ('요청자', '이○○ (학생)'),
             ('숙소', '${s.stay.n} · ${s.room.n}'),
             ('주소', s.stay.addr),
-            ('일정', '11.21 ~ 11.22 (1박)'),
+            ('일정', s.dateText),
             ('인원', '${s.ppl}명 · 보호자 미동행'),
           ]),
         ),

@@ -27,6 +27,47 @@ class Inquiry {
   });
 }
 
+/// 결제까지 끝난 예약
+class Reservation {
+  int id;
+  final String stayId, stayName, room;
+  final DateTime checkIn;
+  final int nights, price;
+  final List<String> guests; // 투숙객 이름 (첫 번째가 예약한 학생)
+  final String? owner; // 예약한 회원 (DB 모드: 사용자 id, 시연 모드: 이메일)
+  Reservation({
+    required this.id,
+    required this.stayId,
+    required this.stayName,
+    required this.room,
+    required this.checkIn,
+    required this.nights,
+    required this.price,
+    required this.guests,
+    this.owner,
+  });
+
+  int get people => guests.length;
+  DateTime get checkOut => checkIn.add(Duration(days: nights));
+  String get dates => stayDates(checkIn, nights);
+
+  /// 체크아웃 날이 지났는지
+  bool isPast(DateTime today) => !checkOut.isAfter(dateOnly(today));
+}
+
+DateTime dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+
+String _md(DateTime d) =>
+    '${d.month.toString().padLeft(2, '0')}.${d.day.toString().padLeft(2, '0')}';
+
+/// 12.20 ~ 12.21 (1박)
+String stayDates(DateTime checkIn, int nights) =>
+    '${_md(checkIn)} ~ ${_md(checkIn.add(Duration(days: nights)))} ($nights박)';
+
+/// 날짜와 요일: 12.20 (토)
+String dayLabel(DateTime d) =>
+    '${_md(d)} (${const ['월', '화', '수', '목', '금', '토', '일'][d.weekday - 1]})';
+
 class OpAccount {
   String name, email, stay, pw;
   final String? id; // Supabase 사용자 id (DB 모드)
@@ -100,6 +141,17 @@ class AppState extends ChangeNotifier {
   late String rejectReason;
   late List<bool> opChecks;
   late bool paid;
+
+  // ── 예약 일정 · 투숙객 (동의서 요청할 때 정한다) ──
+  late DateTime checkIn;
+  late int nights;
+  late List<String> guests; // 투숙객 이름, 인원 수만큼
+
+  /// 결제까지 끝난 예약 (회원은 내 예약, 운영자는 내 숙소 예약만 본다)
+  late List<Reservation> reservations;
+
+  /// 12.20 ~ 12.21 (1박)
+  String get dateText => stayDates(checkIn, nights);
   late String pay, pin, pinMsg;
   late List<bool> payChecks;
 
@@ -209,6 +261,10 @@ class AppState extends ChangeNotifier {
     rejectReason = '';
     opChecks = [false, false];
     paid = false;
+    checkIn = dateOnly(DateTime.now()).add(const Duration(days: 14));
+    nights = 1;
+    guests = [];
+    reservations = _demoReservations();
     pay = '간편결제';
     pin = '';
     pinMsg = '';
@@ -235,6 +291,78 @@ class AppState extends ChangeNotifier {
       OpAccount('이사장', 'yaja@mail.com', '호텔야자 강릉역점', '1234'),
     ];
   }
+
+  /// 시연 모드에서 운영자 화면에 보일 예약 (DB 모드는 DB에서 읽는다)
+  List<Reservation> _demoReservations() {
+    if (backend != null) return [];
+    final f = stayByName(featuredName);
+    if (f == null) return [];
+    final t = dateOnly(DateTime.now());
+    return [
+      Reservation(
+        id: 2,
+        stayId: f.id,
+        stayName: f.n,
+        room: f.rooms.first.n,
+        checkIn: t.add(const Duration(days: 5)),
+        nights: 1,
+        price: f.rooms.first.price,
+        guests: ['박민준', '최서연'],
+        owner: 'demo-2',
+      ),
+      Reservation(
+        id: 1,
+        stayId: f.id,
+        stayName: f.n,
+        room: f.rooms.first.n,
+        checkIn: t.add(const Duration(days: 12)),
+        nights: 2,
+        price: f.rooms.first.price * 2,
+        guests: ['김하늘', '정우진'],
+        owner: 'demo-1',
+      ),
+    ];
+  }
+
+  /// 인원 수에 맞춰 투숙객 이름 칸을 늘리거나 줄인다. 첫 칸은 내 이름으로 채운다.
+  void fitGuests() {
+    final me = users.where((u) => u.$2 == userEmail).firstOrNull?.$1 ?? '';
+    if (guests.isEmpty) guests = [me];
+    if (guests.first.isEmpty && me.isNotEmpty) guests[0] = me;
+    while (guests.length < ppl) {
+      guests.add('');
+    }
+    if (guests.length > ppl) guests = guests.sublist(0, ppl);
+  }
+
+  /// 결제가 끝나면 예약을 만든다.
+  Reservation book() {
+    fitGuests();
+    final r = Reservation(
+      id: DateTime.now().millisecondsSinceEpoch,
+      stayId: stay.id,
+      stayName: stay.n,
+      room: room.n,
+      checkIn: checkIn,
+      nights: nights,
+      price: room.price * (roomsNeeded ?? 1) * nights,
+      guests: [for (final g in guests) g.trim()],
+      owner: meKey,
+    );
+    reservations.insert(0, r);
+    bg((b) async => r.id = await b.addReservation(r));
+    return r;
+  }
+
+  /// 내가 한 예약 (체크인 날짜 순)
+  List<Reservation> get myReservations =>
+      reservations.where((r) => r.owner == meKey).toList()
+        ..sort((a, b) => a.checkIn.compareTo(b.checkIn));
+
+  /// 숙소 한 곳의 예약 (체크인 날짜 순)
+  List<Reservation> reservationsFor(String stayName) =>
+      reservations.where((r) => r.stayName == stayName).toList()
+        ..sort((a, b) => a.checkIn.compareTo(b.checkIn));
 
   /// 상태를 바꾸고 화면을 다시 그린다 (목업의 route(1)).
   void update([VoidCallback? f]) {
@@ -411,6 +539,20 @@ class AppState extends ChangeNotifier {
           answered: r['answered'] == true,
           reply: '${r['reply'] ?? ''}',
           d: _md('${r['created_at']}'),
+        ),
+    ];
+    reservations = [
+      for (final r in await b.reservations())
+        Reservation(
+          id: (r['id'] as num).toInt(),
+          stayId: '${r['stay_id']}',
+          stayName: '${r['stay_name']}',
+          room: '${r['room'] ?? ''}',
+          checkIn: DateTime.parse('${r['check_in']}'),
+          nights: (r['nights'] as num?)?.toInt() ?? 1,
+          price: (r['price'] as num?)?.toInt() ?? 0,
+          guests: [for (final g in (r['guests'] as List? ?? [])) '$g'],
+          owner: r['user_id'] as String?,
         ),
     ];
     if (staff == 'admin') await loadOperators();
