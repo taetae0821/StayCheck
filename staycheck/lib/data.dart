@@ -197,6 +197,25 @@ const aiPoolPrefixes = <String, List<String>>{
 /// 유형 → AI 이미지 경로 목록 (사진을 읽은 뒤 [StayDb.loadLocalPhotos]가 채운다)
 final Map<String, List<String>> aiPools = {};
 
+/// assets/photos/rooms/ 의 객실(방) 사진
+final List<String> roomPhotos = [];
+
+/// 숙소 유형에 맞는 객실 사진: 이름이 유형 말로 시작하는 사진, 없으면 전부.
+List<String> roomPhotosFor(String type) {
+  const extra = {
+    '펜션': ['hanok'],
+    '게스트하우스': ['dorm'],
+  };
+  final keys = [...?aiPoolPrefixes[type], ...?extra[type]];
+  final mine = roomPhotos.where((f) {
+    final stem = Uri.decodeComponent(
+      f.split('/').last,
+    ).toLowerCase().replaceFirst(RegExp(r'^\d+_'), '');
+    return keys.any(stem.startsWith);
+  }).toList();
+  return mine.isNotEmpty ? mine : roomPhotos;
+}
+
 /// 객실 썸네일: 그 숙소에 나눠 준 객실 사진에서 객실 순서대로 고른다.
 String? roomAiPhoto(Stay s, int room) {
   final rooms = s.aiGallery.skip(1).toList();
@@ -514,6 +533,10 @@ class StayDb {
           }
         }
       }
+      // 객실(방) 사진 폴더: 따로 모아 두고 숙소 갤러리의 객실 사진으로 먼저 쓴다
+      roomPhotos
+        ..clear()
+        ..addAll(files.where((f) => f.startsWith('assets/photos/rooms/')));
     } catch (_) {}
     assignAiPhotos();
   }
@@ -559,9 +582,18 @@ class StayDb {
         s.aiGallery = const [];
         continue;
       }
-      // 객실 사진 + 같은 유형 사진에서 2장 더 (앞 숙소들과 안 겹치게)
+      // 객실 사진 2장 더 (앞 숙소들과 안 겹치게): rooms/ 폴더 사진을 먼저 쓰고,
+      // 모자라면 types/ 의 객실 사진·같은 유형 사진으로 채운다
+      final ownRooms = roomPhotosFor(s.type);
       final more = {...rooms, ...pool}.toList();
-      final extra = [for (var k = 0; k < 2; k++) ?pick(more, mine)];
+      final extra = [
+        for (var k = 0; k < 2; k++)
+          ?(ownRooms.isEmpty
+              ? pick(more, mine)
+              : pick(ownRooms, mine) ??
+                    pick(roomPhotos, mine) ??
+                    pick(more, mine)),
+      ];
       s.aiGallery = [s.aiPhoto!, ...extra];
       recent.addAll(s.aiGallery);
       // 학생 앱에 보이는 숙소끼리는 한 번 쓴 사진을 다시 쓰지 않도록 넓게 기억한다
