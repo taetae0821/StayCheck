@@ -121,6 +121,7 @@ class SearchScreen extends StatelessWidget {
           onTap: () {
             s.update(() {
               s.searched = true;
+              s.pplSet = true;
               s.shown = 20;
             });
             go(context, 'results');
@@ -213,7 +214,7 @@ class ResultsScreen extends StatelessWidget {
           for (final x in list.take(s.shown)) StayRow(x),
           if (list.length > s.shown)
             Btn(
-              '${list.length - s.shown}곳 더 보기',
+              '더 보기',
               secondary: true,
               onTap: () => s.update(() => s.shown += 20),
             ),

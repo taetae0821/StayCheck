@@ -30,11 +30,17 @@ class Backend {
   Future<void> signIn(String email, String pw) =>
       auth.signInWithPassword(email: email.trim(), password: pw);
 
-  Future<void> signUp(String name, String email, String pw) async {
+  Future<void> signUp(
+    String name,
+    String email,
+    String pw, {
+    String birth = '',
+  }) async {
     final r = await auth.signUp(
       email: email.trim(),
       password: pw,
-      data: {'name': name.trim()},
+      // 생년월일은 인증 계정의 사용자 정보(user_metadata)에 둔다.
+      data: {'name': name.trim(), if (birth.isNotEmpty) 'birth': birth},
     );
     if (r.session == null) {
       throw const AuthException('가입 확인 메일을 보냈어요. 메일의 링크를 누른 뒤 로그인해 주세요.');

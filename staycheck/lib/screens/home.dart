@@ -115,7 +115,7 @@ class HomeScreen extends StatelessWidget {
         if (all.length > others.length)
           Center(
             child: LinkBtn(
-              '${s.cat == '전체' ? '' : '${s.cat} '}${all.length}곳 모두 보기',
+              '더 보기',
               icon: Icons.arrow_forward,
               onTap: () {
                 s.update(() {

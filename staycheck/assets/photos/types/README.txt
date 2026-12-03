@@ -3,17 +3,24 @@
 실제 사진(assets/photos/ 또는 관광공사 API)이 없는 숙소에
 숙소 유형별 이미지를 보여 줍니다. 앱 화면에는 항상 'AI 생성 이미지' 표시가 붙습니다.
 
-파일 이름 (jpg / png / webp, 가로:세로 4:3, 1200x900 권장)
-  모텔.jpg          → 모텔·여관 192곳 (3장 추천: 모텔.jpg, 모텔_2.jpg, 모텔_3.jpg)
-  기타.jpg          → 숙박업(생활) 등 156곳 (3장 추천)
-  호텔.jpg          → 호텔 106곳 (2~3장 추천)
-  펜션.jpg          → 47곳
-  게스트하우스.jpg  → 13곳
-  풀빌라.jpg        → 7곳
-  리조트.jpg        → 1곳
-  객실.jpg          → 숙소 상세의 객실 선택 썸네일
-같은 유형에 여러 장이면 숙소마다 골고루 나눠서 보여 줍니다.
-없는 유형은 기타.jpg 를 쓰고, 기타.jpg 도 없으면 '사진 준비 중'이 나옵니다.
+파일 이름 = 어떤 유형에 쓸지 정하는 앞부분 + 아무 설명
+  예) hotel_beach_02.jpg, motel_evening_02.jpg, pension_cabin_03.png
+  이름이 이 말로 시작하면 그 유형에 들어갑니다 (lib/data.dart 의 aiPoolPrefixes):
+    호텔        hotel, city_hotel, apartment_hotel
+    모텔·여관   motel, city_hotel, room_double, hotel_room_double, other_room
+    기타        apartment_hotel, motel_building, other_room, room_double,
+                ocean_view_room, wooden_suite, hanok_stay
+    펜션        pension, wooden_suite, hanok_stay
+    게스트하우스 guesthouse, hanok_stay
+    풀빌라      pool_villa, indoor_pool
+    리조트      resort, coastal_resort
+    객실(썸네일) guest_room, room_, hotel_room, hotel_twin_room, hotel_suite,
+                other_room, ocean_view_room, wooden_suite
+  한글 이름(호텔.jpg, 모텔_2.jpg 등)도 됩니다.
+
+숙소가 사진보다 훨씬 많아서 같은 사진이 여러 숙소에 쓰이지만,
+목록 순서대로 나눠 주기 때문에 이웃한 숙소끼리는 같은 사진이 나오지 않습니다.
+사진을 더 넣을수록 한 사진이 쓰이는 숙소 수가 줄어듭니다.
 
 생성 프롬프트 예시 (영문이 결과가 안정적입니다. 간판·글자·사람은 빼는 게 좋습니다)
   호텔:   Exterior of a modern mid-size business hotel near the beach in Gangneung, South Korea, daytime, clear sky, realistic photo, no text, no signage, no people

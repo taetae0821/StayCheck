@@ -93,7 +93,6 @@ class DetailScreen extends StatelessWidget {
                                     '청소년 숙박 정책은 아직 등록되지 않았어요. AI 문의로 숙소에 먼저 확인해 보세요.',
                           ),
                           const H2('객실 선택'),
-                          const _PeopleStepper(),
                           for (var i = 0; i < st.rooms.length; i++)
                             _RoomOption(index: i),
                           const H2('객실 정보'),
@@ -422,9 +421,10 @@ class _RoomOption extends StatelessWidget {
             height: 64,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(10),
-              child: roomAiPhoto == null
-                  ? NoPhoto(s.stay, compact: true)
-                  : AiImage(roomAiPhoto!, label: '${x.n} 예시 이미지'),
+              child: switch (roomAiPhoto(s.stay, index)) {
+                null => NoPhoto(s.stay, compact: true),
+                final ph => AiImage(ph, label: '${x.n} 예시 이미지'),
+              },
             ),
           ),
           const SizedBox(width: 12),
@@ -442,55 +442,17 @@ class _RoomOption extends StatelessWidget {
                         style: const TextStyle(fontWeight: FontWeight.w800),
                       ),
                     ),
-                    switch (x.roomsFor(s.ppl, s.stay.policy)) {
-                      null => const VPill(V.no, '인원 초과'),
-                      1 => const VPill(V.ok, '인원 가능'),
-                      final n => VPill(V.co, '객실 $n개 필요'),
-                    },
+                    // 조건 검색으로 인원을 정했을 때만 인원 판단을 보여 준다.
+                    if (s.party != null)
+                      switch (x.roomsFor(s.party!, s.stay.policy)) {
+                        null => const VPill(V.no, '인원 초과'),
+                        1 => const VPill(V.ok, '인원 가능'),
+                        final n => VPill(V.co, '객실 $n개 필요'),
+                      },
                   ],
                 ),
               ],
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// 객실 선택 위의 인원 조절 (검색 조건의 인원과 같은 값).
-class _PeopleStepper extends StatelessWidget {
-  const _PeopleStepper();
-
-  @override
-  Widget build(BuildContext context) {
-    final s = context.s;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Row(
-        children: [
-          const Expanded(
-            child: Text('인원', style: TextStyle(fontWeight: FontWeight.w700)),
-          ),
-          SquareBtn(
-            label: '인원 줄이기',
-            size: 36,
-            onTap: () => s.update(() => s.ppl = s.ppl > 1 ? s.ppl - 1 : 1),
-            child: const Text('−', style: TextStyle(fontSize: 18)),
-          ),
-          SizedBox(
-            width: 48,
-            child: Text(
-              '${s.ppl}명',
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ),
-          SquareBtn(
-            label: '인원 늘리기',
-            size: 36,
-            onTap: () => s.update(() => s.ppl++),
-            child: const Text('+', style: TextStyle(fontSize: 18)),
           ),
         ],
       ),

@@ -40,21 +40,33 @@ Future<(String?, String?)> login(AppState s, String email, String pw) async {
   }
 }
 
+/// 가입 생년월일 확인 (YYYYMMDD). 문제가 있으면 오류 문구, 괜찮으면 null.
+/// 만 14세 미만은 개인정보 수집에 법정대리인(보호자) 동의가 필요한데,
+/// 앱에 그 절차가 아직 없어서 가입을 받지 않는다.
+String? checkBirth(String birth, [DateTime? now]) {
+  final a = ageOf(birth.trim(), now);
+  if (a < 0) return '생년월일 8자리를 입력해 주세요 (예: 20090315)';
+  if (a > 120) return '생년월일을 다시 확인해 주세요';
+  if (a < 14) return '만 14세 미만은 보호자(법정대리인) 동의가 필요해서 지금은 가입할 수 없어요';
+  return null;
+}
+
 /// 회원가입 후 자동 로그인. 실패하면 오류 문구, 성공하면 null.
 Future<String?> register(
   AppState s,
   String name,
   String email,
   String pw,
-  String pw2,
-) async {
+  String pw2, {
+  String birth = '',
+}) async {
   if (!s.online) return userSignup(s, name, email, pw, pw2);
   if (name.trim().isEmpty) return '이름을 입력해 주세요';
   if (!emailRe.hasMatch(email.trim())) return '이메일 형식이 맞지 않아요';
   if (pw.length < 6) return '비밀번호는 6자 이상이어야 해요';
   if (pw != pw2) return '비밀번호가 서로 달라요';
   try {
-    await s.backend!.signUp(name, email, pw);
+    await s.backend!.signUp(name, email, pw, birth: birth.trim());
     await s.afterLogin();
     return null;
   } catch (e) {
@@ -208,7 +220,7 @@ class SignupScreen extends StatefulWidget {
 }
 
 class _SignupScreenState extends State<SignupScreen> {
-  String name = '', email = '', pw = '', pw2 = '', err = '';
+  String name = '', email = '', birth = '', pw = '', pw2 = '', err = '';
   bool terms = false;
 
   @override
@@ -221,6 +233,16 @@ class _SignupScreenState extends State<SignupScreen> {
         Field(
           '이름',
           TextIn(value: name, onChanged: (v) => setState(() => name = v)),
+        ),
+        Field(
+          '생년월일 (8자리)',
+          TextIn(
+            value: birth,
+            hint: '예: 20090315',
+            keyboard: TextInputType.number,
+            maxLength: 8,
+            onChanged: (v) => setState(() => birth = v),
+          ),
         ),
         Field(
           '이메일',
@@ -251,13 +273,30 @@ class _SignupScreenState extends State<SignupScreen> {
           value: terms,
           onChanged: (v) => setState(() => terms = v),
         ),
-        InfoBox.text('만 14세 미만은 보호자 동의 후 가입할 수 있어요.'),
+        // 생년월일을 다 넣었고 만 14세 미만일 때만 안내한다.
+        if (birth.length == 8 && ageOf(birth) >= 0 && ageOf(birth) < 14)
+          InfoBox.text(
+            '만 14세 미만은 개인정보 수집에 보호자(법정대리인) 동의가 필요해요. 지금은 가입할 수 없어요.',
+            color: p.co,
+          ),
         if (err.isNotEmpty) InfoBox.text(err, color: p.no),
         Btn(
           '가입하기',
           onTap: terms
               ? () async {
-                  final e = await register(s, name, email, pw, pw2);
+                  final be = checkBirth(birth);
+                  if (be != null) {
+                    setState(() => err = be);
+                    return;
+                  }
+                  final e = await register(
+                    s,
+                    name,
+                    email,
+                    pw,
+                    pw2,
+                    birth: birth,
+                  );
                   if (!context.mounted) return;
                   if (e == null) {
                     go(context, 'home');

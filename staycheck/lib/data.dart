@@ -163,14 +163,37 @@ final Map<String, StayPolicy> policies = {};
 /// 숙소데이터.csv 조사로 확인한 정책 (키: 사업장명). 운영자 정책이 있으면 그쪽이 우선.
 final Map<String, StayPolicy> surveyPolicies = {};
 
-/// 숙소 유형 → AI 이미지 파일 이름 ('·'는 파일 이름에 쓰기 불편해서 뺀다)
-String typeFile(String type) => switch (type) {
-  '모텔·여관' => '모텔',
-  _ => type,
+/// 시연용 AI 이미지 묶음: assets/photos/types/ 의 파일 이름이 이 말로 시작하면
+/// 그 유형의 묶음에 들어간다. 한 사진이 여러 묶음에 들어가도 된다.
+const aiPoolPrefixes = <String, List<String>>{
+  '호텔': ['hotel', 'city_hotel', 'apartment_hotel', '호텔'],
+  '모텔·여관': [
+    'motel', 'city_hotel', 'room_double', 'hotel_room_double', 'other_room', //
+    '모텔',
+  ],
+  '기타': [
+    'apartment_hotel', 'motel_building', 'other_room', 'room_double',
+    'ocean_view_room', 'wooden_suite', 'hanok_stay', '기타', //
+  ],
+  '펜션': ['pension', 'wooden_suite', 'hanok_stay', '펜션'],
+  '게스트하우스': ['guesthouse', 'hanok_stay', '게스트하우스'],
+  '풀빌라': ['pool_villa', 'indoor_pool', '풀빌라'],
+  '리조트': ['resort', 'coastal_resort', '리조트'],
+  '객실': [
+    'guest_room', 'room_', 'hotel_room', 'hotel_twin_room', 'hotel_suite',
+    'other_room', 'ocean_view_room', 'wooden_suite', '객실', //
+  ],
 };
 
-/// 객실 사진(AI 생성): assets/photos/types/객실.jpg
-String? get roomAiPhoto => localPhotos['types/객실']?.firstOrNull;
+/// 유형 → AI 이미지 경로 목록 (사진을 읽은 뒤 [StayDb.loadLocalPhotos]가 채운다)
+final Map<String, List<String>> aiPools = {};
+
+/// 객실 썸네일: 숙소마다 다른 사진에서 시작해 객실 순서대로 돌린다.
+String? roomAiPhoto(Stay s, int room) {
+  final l = aiPools['객실'];
+  if (l == null || l.isEmpty) return null;
+  return l[(s.aiRank * 3 + room) % l.length];
+}
 
 /// assets/photos/ 에 넣은 실제 사진 (키: 숙소ID·사업장명 → 경로 목록)
 final Map<String, List<String>> localPhotos = {};
@@ -235,13 +258,12 @@ class Stay {
       localPhotos[id] ??
       const [];
 
-  /// 시연용 AI 생성 이미지 (assets/photos/types/유형.jpg). 실제 사진이 없을 때만 쓴다.
-  /// 같은 유형에 여러 장이면 숙소마다 고르게 나눠 준다.
-  String? get aiPhoto {
-    final l = localPhotos['types/${typeFile(type)}'] ?? localPhotos['types/기타'];
-    if (l == null || l.isEmpty) return null;
-    return l[id.hashCode.abs() % l.length];
-  }
+  /// 시연용 AI 생성 이미지. 실제 사진이 없을 때만 쓴다.
+  /// [StayDb.assignAiPhotos]가 목록 순서대로 나눠 주어 이웃한 숙소끼리 겹치지 않는다.
+  String? aiPhoto;
+
+  /// AI 이미지를 나눠 준 순서 (객실 썸네일을 숙소마다 다르게 고를 때 쓴다)
+  int aiRank = 0;
 
   int get roomCount => western + korean;
 
@@ -444,7 +466,51 @@ class StayDb {
         final key = Uri.decodeComponent(re.firstMatch(f)!.group(1)!);
         localPhotos.putIfAbsent(key, () => []).add(f);
       }
+      // 유형별 AI 이미지 묶음
+      aiPools.clear();
+      for (final f in files.where(
+        (f) => f.startsWith('assets/photos/types/'),
+      )) {
+        final stem = Uri.decodeComponent(f.split('/').last).toLowerCase();
+        for (final e in aiPoolPrefixes.entries) {
+          if (e.value.any(stem.startsWith)) {
+            aiPools.putIfAbsent(e.key, () => []).add(f);
+          }
+        }
+      }
     } catch (_) {}
+    assignAiPhotos();
+  }
+
+  /// AI 이미지를 숙소 목록 순서대로 나눠 준다.
+  /// 숙소마다 자기 유형 묶음에서, 바로 앞 숙소들이 쓴 사진은 피하고
+  /// 가장 적게 쓰인 사진을 고른다. 숙소가 사진보다 많아서 완전히 겹치지 않게 할 수는 없지만
+  /// 목록에서 이웃한 숙소끼리는 같은 사진이 나오지 않는다.
+  static void assignAiPhotos() {
+    final order = [..._open, ...all.where((s) => !s.open)];
+    final used = <String, int>{};
+    final recent = <String>[];
+    for (var i = 0; i < order.length; i++) {
+      final s = order[i]..aiRank = i;
+      final pool = aiPools[s.type] ?? aiPools['기타'] ?? const <String>[];
+      if (pool.isEmpty) {
+        s.aiPhoto = null;
+        continue;
+      }
+      String? best;
+      var bestScore = 1 << 30;
+      for (final p in pool) {
+        final score = (recent.contains(p) ? 1 << 20 : 0) + (used[p] ?? 0);
+        if (score < bestScore) {
+          bestScore = score;
+          best = p;
+        }
+      }
+      s.aiPhoto = best;
+      used[best!] = (used[best] ?? 0) + 1;
+      recent.add(best);
+      if (recent.length > 6) recent.removeAt(0);
+    }
   }
 
   static void loadCsv(String text) {

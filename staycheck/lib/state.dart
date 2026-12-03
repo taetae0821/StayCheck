@@ -61,6 +61,9 @@ class AppState extends ChangeNotifier {
 
   // ── 탐색 ──
   late bool searched;
+
+  /// 조건 검색에서 인원을 정했는지. 정하지 않았으면 인원 초과 판단을 하지 않는다.
+  late bool pplSet;
   late String cat;
   late Map<String, bool> fav;
   late Map<String, int> roomSel;
@@ -123,6 +126,7 @@ class AppState extends ChangeNotifier {
     policies.clear(); // 판정은 운영자가 정책을 저장해야 바뀐다
     StayDb.sort();
     searched = false;
+    pplSet = false;
     cat = '전체';
     fav = {};
     roomSel = {};
@@ -244,8 +248,13 @@ class AppState extends ChangeNotifier {
   Room get room => stay.rooms[roomIdx.clamp(0, stay.rooms.length - 1)];
 
   /// 선택한 객실 기준 1박 요금.
-  /// 지금 인원에 필요한 객실 수 (묵을 수 없으면 null)
-  int? get roomsNeeded => room.roomsFor(ppl, stay.policy);
+  /// 조건 검색에서 정한 인원 (검색 전이면 null: 몇 명인지 모른다)
+  int? get party => pplSet ? ppl : null;
+
+  /// 지금 인원에 필요한 객실 수 (묵을 수 없으면 null).
+  /// 인원을 모르면 1로 보고 인원 초과를 따지지 않는다.
+  int? get roomsNeeded =>
+      party == null ? 1 : room.roomsFor(party!, stay.policy);
 
   /// 1박 요금: 객실 요금 × 필요한 객실 수
   String get price => won(room.price * (roomsNeeded ?? 1));
@@ -294,6 +303,7 @@ class AppState extends ChangeNotifier {
       final (dup, added) = mergeTourStays(StayDb.all, list);
       apiMatched = dup;
       StayDb.sort();
+      StayDb.assignAiPhotos(); // 새로 추가된 숙소에도 사진을 나눠 준다
       apiStatus = 'ok';
       apiMsg = '강릉 숙박 ${list.length}곳 · CSV와 겹침 $dup곳(CSV 기준) · 새로 추가 $added곳';
     } catch (e) {

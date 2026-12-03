@@ -208,7 +208,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(s.stay.v, V.co);
     expect(s.canBook, isTrue);
+    // 조건 검색 전에는 몇 명인지 모르니 인원 초과를 따지지 않는다.
     s.update(() => s.ppl = 7);
+    await tester.pumpAndSettle();
+    expect(s.canBook, isTrue);
+    expect(find.text('인원 초과'), findsNothing);
+    expect(find.textContaining('명까지예요'), findsNothing);
+    // 조건 검색에서 7명으로 정하면 인원 초과
+    s.update(() => s.pplSet = true);
     await tester.pumpAndSettle();
     expect(s.canBook, isFalse);
     expect(find.textContaining('명까지예요'), findsOneWidget);
@@ -446,7 +453,7 @@ void main() {
     });
 
     test('최대 인원을 넘으면 객실 분리 투숙이 되는 숙소만 객실을 나눈다', () {
-      final s = AppState();
+      final s = AppState()..pplSet = true;
       // 경포비치호텔: 객실당 최대 2명, 객실 분리 단체 투숙 X
       s.cur = stayByName('경포비치호텔')!.id;
       s.ppl = 2;
@@ -471,5 +478,25 @@ void main() {
       policies.clear();
       expect(stayByName('경포비치호텔')!.policy!.source, 'survey');
     });
+  });
+  testWidgets('저장 오류 알림이 떠도 화면을 누를 수 있고 닫을 수 있다', (tester) async {
+    final s = AppState()..syncError = 'DB 테이블이 없어요.';
+    await tester.pumpWidget(StayCheckApp(state: s));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('경포비치호텔').first);
+    await tester.pumpAndSettle();
+    expect(find.text('객실 선택'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pump();
+    expect(s.syncError, isEmpty);
+  });
+  test('가입 생년월일: 형식 확인, 만 14세 미만은 가입 불가', () {
+    final now = DateTime(2026, 12, 2);
+    expect(checkBirth('2009031', now), isNotNull); // 7자리
+    expect(checkBirth('20091340', now), isNotNull); // 없는 날짜
+    expect(checkBirth('20121203', now), contains('14세 미만')); // 만 13세
+    expect(checkBirth('20121202', now), isNull); // 오늘 만 14세
+    expect(checkBirth('20090315', now), isNull);
   });
 }
