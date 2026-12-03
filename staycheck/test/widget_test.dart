@@ -13,6 +13,7 @@ import 'package:staycheck/screens/payment.dart';
 import 'package:staycheck/services/survey.dart';
 import 'package:staycheck/services/tour_api.dart';
 import 'package:staycheck/state.dart';
+import 'package:staycheck/widgets/logo.dart';
 
 void main() {
   setUpAll(() async {
@@ -157,7 +158,7 @@ void main() {
   testWidgets('앱이 홈 화면으로 시작한다', (tester) async {
     await tester.pumpWidget(StayCheckApp(state: AppState()));
     await tester.pumpAndSettle();
-    expect(find.text('StayCheck'), findsOneWidget);
+    expect(find.byType(Logo), findsOneWidget); // 로고는 SVG
     expect(find.text('오늘의 추천 숙소'), findsOneWidget);
   });
 
@@ -489,6 +490,9 @@ void main() {
     });
   });
   testWidgets('저장 오류 알림이 떠도 화면을 누를 수 있고 닫을 수 있다', (tester) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
     final s = AppState()..syncError = 'DB 테이블이 없어요.';
     await tester.pumpWidget(StayCheckApp(state: s));
     await tester.pumpAndSettle();

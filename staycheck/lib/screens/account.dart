@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-
+import '../widgets/logo.dart';
 import '../data.dart';
 import '../nav.dart';
 import '../services/backend.dart';
@@ -115,11 +115,17 @@ class _LoginScreenState extends State<LoginScreen> {
     final p = context.pal;
     if (s.userEmail != null) return const _Profile();
     return AppPage(
-      top: const TopBar('내 정보'),
+      top: const SizedBox.shrink(),
       bottom: const RoleTabs('u', 'login'),
       children: [
-        const H1('로그인하고\n요청을 이어가세요'),
-        const Muted('찜한 숙소와 동의서 진행 상태를 저장해요.', size: 15),
+        const SizedBox(height: 32),
+
+        const Center(child: Logo(width: 170)),
+
+        const SizedBox(height: 36),
+
+        const H1('로그인'),
+
         const SizedBox(height: 8),
         Field(
           '이메일',
@@ -188,25 +194,69 @@ class _Profile extends StatelessWidget {
           const Muted('하트를 눌러 숙소를 찜해 보세요.')
         else
           for (final x in favs) StayRow(x),
+
         const H2('바로가기'),
-        Btn(
-          '내 예약${s.myReservations.isEmpty ? '' : ' ${s.myReservations.length}건'}',
-          secondary: true,
+
+        ProfileMenuButton(
+          icon: Icons.calendar_month_rounded,
+          title: '내 예약',
+          subtitle: '예약 내역을 확인하세요',
+          badge: s.myReservations.isEmpty
+              ? null
+              : '${s.myReservations.length}건',
           onTap: () => go(context, 'my-bookings'),
         ),
-        Btn('내 요청', secondary: true, onTap: () => go(context, 't-status')),
-        Btn('내 문의', secondary: true, onTap: () => go(context, 't-inq')),
-        Btn(
-          '로그아웃',
-          secondary: true,
+
+        const SizedBox(height: 10),
+
+        ProfileMenuButton(
+          icon: Icons.assignment_outlined,
+          title: '내 요청',
+          subtitle: '숙소 요청 진행 상황 확인',
+          onTap: () => go(context, 't-status'),
+        ),
+
+        const SizedBox(height: 10),
+
+        ProfileMenuButton(
+          icon: Icons.chat_bubble_outline_rounded,
+          title: '내 문의',
+          subtitle: '문의 내역과 답변 확인',
+          onTap: () => go(context, 't-inq'),
+        ),
+
+        const SizedBox(height: 24),
+
+        // 하단 보조 메뉴
+        ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+          leading: const Icon(Icons.logout_rounded, color: Color(0xFFAA7770)),
+          title: const Text(
+            '로그아웃',
+            style: TextStyle(
+              fontSize: 14,
+              color: Color(0xFFAA7770),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          trailing: const Icon(Icons.chevron_right, color: Colors.grey),
           onTap: () {
             s.signOut();
             go(context, 'start');
           },
         ),
-        Btn(
-          '(시연) 처음부터 다시',
-          secondary: true,
+
+        ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+          leading: const Icon(
+            Icons.restart_alt_rounded,
+            color: Color(0xFF858B84),
+          ),
+          title: const Text(
+            '(시연) 처음부터 다시',
+            style: TextStyle(fontSize: 14, color: Color(0xFF858B84)),
+          ),
+          trailing: const Icon(Icons.chevron_right, color: Colors.grey),
           onTap: () {
             s.reset();
             go(context, 'home');
@@ -237,13 +287,17 @@ class _SignupScreenState extends State<SignupScreen> {
       children: [
         Field(
           '이름',
-          TextIn(value: name, onChanged: (v) => setState(() => name = v)),
+          TextIn(
+            value: name,
+            hint: '이름을 입력해주세요',
+            onChanged: (v) => setState(() => name = v),
+          ),
         ),
         Field(
           '생년월일 (8자리)',
           TextIn(
             value: birth,
-            hint: '예: 20090315',
+            hint: 'ex: 20090315',
             keyboard: TextInputType.number,
             maxLength: 8,
             onChanged: (v) => setState(() => birth = v),
@@ -253,6 +307,7 @@ class _SignupScreenState extends State<SignupScreen> {
           '이메일',
           TextIn(
             value: email,
+            hint: 'example@mail.com',
             keyboard: TextInputType.emailAddress,
             onChanged: (v) => setState(() => email = v),
           ),
@@ -261,6 +316,7 @@ class _SignupScreenState extends State<SignupScreen> {
           s.online ? '비밀번호 (6자 이상)' : '비밀번호 (4자 이상)',
           TextIn(
             value: pw,
+            hint: '비밀번호를 입력해주세요',
             obscure: true,
             onChanged: (v) => setState(() => pw = v),
           ),
@@ -269,6 +325,7 @@ class _SignupScreenState extends State<SignupScreen> {
           '비밀번호 확인',
           TextIn(
             value: pw2,
+            hint: '비밀번호를 한 번 더 입력해주세요',
             obscure: true,
             onChanged: (v) => setState(() => pw2 = v),
           ),
@@ -312,6 +369,96 @@ class _SignupScreenState extends State<SignupScreen> {
               : null,
         ),
       ],
+    );
+  }
+}
+
+/// 내 정보 화면의 바로가기 메뉴
+class ProfileMenuButton extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String? badge;
+  final VoidCallback onTap;
+
+  const ProfileMenuButton({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.badge,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0xFFE8EBDD)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEDF4DC),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(icon, color: const Color(0xFF526B40), size: 23),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF202722),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF858B84),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (badge != null) ...[
+                Text(
+                  badge!,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF66834D),
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: Color(0xFF9BA197),
+                size: 22,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
