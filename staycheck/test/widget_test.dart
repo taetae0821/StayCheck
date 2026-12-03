@@ -656,7 +656,7 @@ void main() {
     expect(find.text(featuredName), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
-  testWidgets('운영자가 없는 숙소는 앱으로 예약할 수 없다고 안내한다', (tester) async {
+  testWidgets('운영자가 없는 숙소는 앱으로 예약할 수 없다', (tester) async {
     tester.view.physicalSize = const Size(1170, 2532);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -668,8 +668,9 @@ void main() {
     expect(s.canBook, isFalse);
     await tester.pumpWidget(StayCheckApp(state: s, initialRoute: 'detail'));
     await tester.pumpAndSettle();
-    expect(find.text('이 숙소는 저희 앱으로 예약할 수 없습니다'), findsOneWidget);
-    expect(find.text('앱 예약 불가'), findsOneWidget);
+    // 안내 문구 없이 동의서 버튼만 비활성화된다
+    expect(find.text('이 숙소는 저희 앱으로 예약할 수 없습니다'), findsNothing);
+    expect(find.text('동의서 링크 만들기'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
   testWidgets('관리자: 운영자 계정 + 버튼으로 새 계정 화면을 열고 만든다', (tester) async {
