@@ -730,4 +730,10 @@ void main() {
     expect(s.listed.any((x) => x.n == '솔바람펜션'), isTrue);
     s.reset();
   });
+  test('학생 앱에 보이는 숙소끼리는 AI 사진이 겹치지 않고, 숙소마다 3장', () {
+    final s = AppState();
+    final pics = [for (final x in s.listed) ...x.aiGallery];
+    expect(s.listed.every((x) => x.aiGallery.length == 3), isTrue);
+    expect(pics.toSet().length, pics.length);
+  });
 }

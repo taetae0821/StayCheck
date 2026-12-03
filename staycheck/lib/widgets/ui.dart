@@ -942,7 +942,9 @@ class RoleTabs extends StatelessWidget {
                             isLabelVisible: r == 'ad-req' && waiting > 0,
                             label: Text('$waiting'),
                             child: Icon(
-                              calm && r == current ? (_filled[r] ?? icon) : icon,
+                              calm && r == current
+                                  ? (_filled[r] ?? icon)
+                                  : icon,
                               size: 22,
                               color: r == current ? (calm ? p.tx : ink) : p.mu,
                             ),

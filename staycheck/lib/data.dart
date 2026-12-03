@@ -165,22 +165,31 @@ final Map<String, StayPolicy> surveyPolicies = {};
 
 /// 시연용 AI 이미지 묶음: assets/photos/types/ 의 파일 이름이 이 말로 시작하면
 /// 그 유형의 묶음에 들어간다. 한 사진이 여러 묶음에 들어가도 된다.
+/// 파일 이름 앞의 번호(01_, 02_ …)는 빼고 본다. 한 사진이 여러 묶음에 들어가도 된다.
 const aiPoolPrefixes = <String, List<String>>{
-  '호텔': ['hotel', 'city_hotel', 'apartment_hotel', '호텔'],
+  '호텔': [
+    'hotel', 'city_hotel', 'apartment_hotel', 'beach_hotel', 'night_hotel',
+    '호텔', //
+  ],
   '모텔·여관': [
-    'motel', 'city_hotel', 'room_double', 'hotel_room_double', 'other_room', //
-    '모텔',
+    'motel', 'city_hotel', 'night_hotel', 'room_double', 'double_room',
+    'twin_room', 'hotel_room_double', 'other_room', '모텔', //
   ],
   '기타': [
     'apartment_hotel', 'motel_building', 'other_room', 'room_double',
-    'ocean_view_room', 'wooden_suite', 'hanok_stay', '기타', //
+    'double_room', 'ocean_view_room', 'ocean_suite', 'ocean_lounge',
+    'guest_suite', 'wooden_suite', 'hanok', 'wood_cabin', '기타', //
   ],
-  '펜션': ['pension', 'wooden_suite', 'hanok_stay', '펜션'],
-  '게스트하우스': ['guesthouse', 'hanok_stay', '게스트하우스'],
+  '펜션': [
+    'pension', 'garden_pension', 'wood_cabin', 'wooden_suite', 'hanok',
+    '펜션', //
+  ],
+  '게스트하우스': ['guesthouse', 'hanok', 'guest_suite', '게스트하우스'],
   '풀빌라': ['pool_villa', 'indoor_pool', '풀빌라'],
-  '리조트': ['resort', 'coastal_resort', '리조트'],
+  '리조트': ['resort', 'coastal_resort', 'ocean_lounge', '리조트'],
   '객실': [
     'guest_room', 'room_', 'hotel_room', 'hotel_twin_room', 'hotel_suite',
+    'double_room', 'twin_room', 'guest_suite', 'ocean_suite', 'ocean_lounge',
     'other_room', 'ocean_view_room', 'wooden_suite', '객실', //
   ],
 };
@@ -188,8 +197,10 @@ const aiPoolPrefixes = <String, List<String>>{
 /// 유형 → AI 이미지 경로 목록 (사진을 읽은 뒤 [StayDb.loadLocalPhotos]가 채운다)
 final Map<String, List<String>> aiPools = {};
 
-/// 객실 썸네일: 숙소마다 다른 사진에서 시작해 객실 순서대로 돌린다.
+/// 객실 썸네일: 그 숙소에 나눠 준 객실 사진에서 객실 순서대로 고른다.
 String? roomAiPhoto(Stay s, int room) {
+  final rooms = s.aiGallery.skip(1).toList();
+  if (rooms.isNotEmpty) return rooms[room % rooms.length];
   final l = aiPools['객실'];
   if (l == null || l.isEmpty) return null;
   return l[(s.aiRank * 3 + room) % l.length];
@@ -269,6 +280,9 @@ class Stay {
   /// AI 이미지를 나눠 준 순서 (객실 썸네일을 숙소마다 다르게 고를 때 쓴다)
   int aiRank = 0;
 
+  /// 상세 화면에 넘겨 볼 AI 이미지: [aiPhoto] + 객실 사진 2장
+  List<String> aiGallery = const [];
+
   int get roomCount => western + korean;
 
   /// 판정: 운영자 정책이 있으면 그 값, 없으면 추가 확인 필요.
@@ -292,13 +306,19 @@ class Stay {
     if (fixedType != null) return fixedType!;
     final c = apiCat ?? '';
     if (n.contains('풀빌라')) return '풀빌라';
-    if (n.contains('게스트') || c == 'B02011100') return '게스트하우스';
+    if (n.contains('게스트') || kind.contains('호스텔') || c == 'B02011100') {
+      return '게스트하우스';
+    }
     if (n.contains('펜션') || c == 'B02010700') return '펜션';
     if (n.contains('호텔') || kind.contains('호텔') || c == 'B02010100') {
       return '호텔';
     }
     if (kind.contains('콘도') || c == 'B02010500') return '리조트';
-    if (kind == '여관업' || kind == '여인숙업' || kind == '모텔' || c == 'B02010900') {
+    if (n.contains('모텔') ||
+        kind == '여관업' ||
+        kind == '여인숙업' ||
+        kind == '모텔' ||
+        c == 'B02010900') {
       return '모텔·여관';
     }
     return '기타';
@@ -485,7 +505,9 @@ class StayDb {
       for (final f in files.where(
         (f) => f.startsWith('assets/photos/types/'),
       )) {
-        final stem = Uri.decodeComponent(f.split('/').last).toLowerCase();
+        final stem = Uri.decodeComponent(
+          f.split('/').last,
+        ).toLowerCase().replaceFirst(RegExp(r'^\d+_'), '');
         for (final e in aiPoolPrefixes.entries) {
           if (e.value.any(stem.startsWith)) {
             aiPools.putIfAbsent(e.key, () => []).add(f);
@@ -496,34 +518,56 @@ class StayDb {
     assignAiPhotos();
   }
 
-  /// AI 이미지를 숙소 목록 순서대로 나눠 준다.
-  /// 숙소마다 자기 유형 묶음에서, 바로 앞 숙소들이 쓴 사진은 피하고
-  /// 가장 적게 쓰인 사진을 고른다. 숙소가 사진보다 많아서 완전히 겹치지 않게 할 수는 없지만
-  /// 목록에서 이웃한 숙소끼리는 같은 사진이 나오지 않는다.
+  /// AI 이미지를 나눠 준다.
+  /// 학생 앱에 보이는 숙소(운영자가 있는 숙소)를 먼저 나눠서 그 숙소들끼리는 사진이
+  /// 겹치지 않게 하고, 숙소마다 대표 사진 1장 + 객실 사진 2장을 준다.
+  /// 나머지 숙소는 남은 사진 중 덜 쓰인 것부터, 바로 앞 숙소들과 겹치지 않게 준다.
   static void assignAiPhotos() {
-    final order = [..._open, ...all.where((s) => !s.open)];
+    bool first(Stay s) => s.source == 'operator' || demoStayNames.contains(s.n);
+    final order = [
+      ..._open.where(first),
+      ..._open.where((s) => !first(s)),
+      ...all.where((s) => !s.open),
+    ];
     final used = <String, int>{};
     final recent = <String>[];
-    for (var i = 0; i < order.length; i++) {
-      final s = order[i]..aiRank = i;
-      final pool = aiPools[s.type] ?? aiPools['기타'] ?? const <String>[];
-      if (pool.isEmpty) {
-        s.aiPhoto = null;
-        continue;
-      }
+    String? pick(List<String> pool, Set<String> mine) {
       String? best;
       var bestScore = 1 << 30;
       for (final p in pool) {
+        if (mine.contains(p)) continue;
         final score = (recent.contains(p) ? 1 << 20 : 0) + (used[p] ?? 0);
         if (score < bestScore) {
           bestScore = score;
           best = p;
         }
       }
-      s.aiPhoto = best;
-      used[best!] = (used[best] ?? 0) + 1;
-      recent.add(best);
-      if (recent.length > 6) recent.removeAt(0);
+      if (best != null) {
+        used[best] = (used[best] ?? 0) + 1;
+        mine.add(best);
+      }
+      return best;
+    }
+
+    final rooms = aiPools['객실'] ?? const <String>[];
+    for (var i = 0; i < order.length; i++) {
+      final s = order[i]..aiRank = i;
+      final pool = aiPools[s.type] ?? aiPools['기타'] ?? const <String>[];
+      final mine = <String>{};
+      s.aiPhoto = pick(pool, mine);
+      if (s.aiPhoto == null) {
+        s.aiGallery = const [];
+        continue;
+      }
+      // 객실 사진 + 같은 유형 사진에서 2장 더 (앞 숙소들과 안 겹치게)
+      final more = {...rooms, ...pool}.toList();
+      final extra = [for (var k = 0; k < 2; k++) ?pick(more, mine)];
+      s.aiGallery = [s.aiPhoto!, ...extra];
+      recent.addAll(s.aiGallery);
+      // 학생 앱에 보이는 숙소끼리는 한 번 쓴 사진을 다시 쓰지 않도록 넓게 기억한다
+      while (recent.length > (first(s) ? 48 : 18)) {
+        recent.removeAt(0);
+      }
     }
   }
 

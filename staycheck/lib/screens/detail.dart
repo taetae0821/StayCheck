@@ -495,7 +495,9 @@ class _GalleryState extends State<_Gallery> {
       ...st.assetPhotos,
       ...(st.photos ?? [?st.image]),
     ];
-    final n = urls.isEmpty ? 1 : urls.length;
+    // 실제 사진이 없으면 그 숙소에 나눠 준 AI 이미지들을 넘겨 본다
+    final ai = urls.isEmpty ? st.aiGallery : const <String>[];
+    final n = urls.isNotEmpty ? urls.length : (ai.isEmpty ? 1 : ai.length);
     return AspectRatio(
       aspectRatio: 4 / 3,
       child: Stack(
@@ -504,9 +506,11 @@ class _GalleryState extends State<_Gallery> {
             controller: c,
             itemCount: n,
             onPageChanged: (v) => setState(() => i = v),
-            itemBuilder: (_, k) => urls.isEmpty
-                ? StayPhoto(st, k: k)
-                : StayPhoto(st, url: urls[k], k: k % 3),
+            itemBuilder: (_, k) => urls.isNotEmpty
+                ? StayPhoto(st, url: urls[k], k: k % 3)
+                : ai.isNotEmpty
+                ? AiImage(ai[k], label: '${st.n} 예시 이미지 ${k + 1}')
+                : StayPhoto(st, k: k),
           ),
           Positioned(
             left: 14,
