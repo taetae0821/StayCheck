@@ -6,7 +6,6 @@ import '../state.dart';
 import '../widgets/kit.dart';
 import '../widgets/stay_row.dart';
 import '../widgets/ui.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 const stayTypes = ['전체', '호텔', '펜션', '풀빌라', '게스트하우스', '모텔·여관'];
 

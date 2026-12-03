@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../nav.dart';
 import '../state.dart';
-import '../theme.dart';
 import '../widgets/ui.dart';
 import 'account.dart';
 
@@ -79,39 +78,47 @@ class _SplashScreenState extends State<SplashScreen>
             colors: [p.grad0, p.bg],
           ),
         ),
+        // 화면 너비 전체를 쓰게 해야 로고·문구가 가운데에 온다
+        // (Column은 그냥 두면 내용 너비만큼 줄어들어 왼쪽에 붙는다).
         child: SafeArea(
-          child: Column(
-            children: [
-              const Spacer(flex: 3),
-              FadeTransition(
-                opacity: fade,
-                child: ScaleTransition(
-                  scale: Tween(begin: .85, end: 1.0).animate(fade),
-                  child: const LogoMark(size: 84),
+          child: SizedBox(
+            width: double.infinity,
+            child: Column(
+              children: [
+                const Spacer(flex: 3),
+                FadeTransition(
+                  opacity: fade,
+                  child: ScaleTransition(
+                    scale: Tween(begin: .85, end: 1.0).animate(fade),
+                    child: const LogoMark(size: 84),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 20),
-              FadeTransition(
-                opacity: fade,
-                child: Column(
-                  children: [
-                    Text(
-                      '청소년도 안심하고 묵을 수 있는 숙소',
-                      style: TextStyle(color: p.mu, fontSize: 14),
-                    ),
-                  ],
+                const SizedBox(height: 20),
+                FadeTransition(
+                  opacity: fade,
+                  child: Column(
+                    children: [
+                      Text(
+                        '청소년도 안심하고 묵을 수 있는 숙소',
+                        style: TextStyle(color: p.mu, fontSize: 14),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const Spacer(flex: 3),
-              SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(strokeWidth: 2.4, color: p.pr),
-              ),
-              const SizedBox(height: 12),
-              Muted('숙소 정보를 불러오는 중', size: 12),
-              const SizedBox(height: 36),
-            ],
+                const Spacer(flex: 3),
+                SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.4,
+                    color: p.pr,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Muted('숙소 정보를 불러오는 중', size: 12),
+                const SizedBox(height: 36),
+              ],
+            ),
           ),
         ),
       ),
