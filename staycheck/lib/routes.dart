@@ -55,5 +55,6 @@ final Map<String, ScreenBuilder> routes = {
   'ad-home': () => const AdminHomeScreen(),
   'ad-acc': () => const AdminAccountsScreen(),
   'ad-acc-new': () => const AdminNewOperatorScreen(),
+  'ad-req': () => const AdminStayRequestsScreen(),
   // end
 };

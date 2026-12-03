@@ -108,13 +108,14 @@ class Backend {
   Future<List<Map<String, dynamic>>> registeredStays() =>
       db.from('stays').select().order('created_at');
 
-  /// 숙소를 등록하고 DB 행을 돌려준다.
+  /// 숙소 등록 요청을 넣고 DB 행을 돌려준다 (status = pending).
   Future<Map<String, dynamic>> addStay({
     required String name,
     required String type,
     required String address,
     required String tel,
     required int rooms,
+    String? claim,
   }) => db
       .from('stays')
       .insert({
@@ -123,9 +124,24 @@ class Backend {
         'address': address.trim(),
         'tel': tel.trim(),
         'rooms': rooms,
+        'claim': claim,
       })
       .select()
       .single();
+
+  /// 관리자: 등록 요청 승인·반려
+  Future<void> reviewStay(
+    String id, {
+    required bool approve,
+    String reason = '',
+  }) => db
+      .from('stays')
+      .update({
+        'status': approve ? 'approved' : 'rejected',
+        'reject_reason': approve ? null : reason.trim(),
+        'reviewed_at': DateTime.now().toUtc().toIso8601String(),
+      })
+      .eq('id', id);
 
   // ── 예약 ──
 

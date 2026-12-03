@@ -33,10 +33,12 @@ extension OpX on AppState {
     final assigned =
         opAccount?.stay ?? (staff == 'admin' ? null : featuredName);
     final me = meKey;
-    return [
+    return {
       if (assigned != null && assigned.isNotEmpty) ?stayByName(assigned),
-      ...stays.where((s) => s.source == 'operator' && s.owner == me),
-    ];
+      // 관리자가 승인한 내 등록 요청 (새 숙소 또는 공공데이터 숙소 연결)
+      for (final r in stayRequests)
+        if (r.approved && r.owner == me) ?stayByName(r.stayName),
+    }.toList();
   }
 
   List<String> get opStayNames => [for (final s in opStays) s.n];
@@ -142,6 +144,7 @@ class OpHomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.s;
+    final p = context.pal;
     final list = s.opStays;
     final names = s.opStayNames;
     final upcoming =
@@ -198,7 +201,7 @@ class OpHomeScreen extends StatelessWidget {
         ],
         H2('숙소 ${list.length}곳'),
         if (list.isEmpty)
-          const EmptyState('아직 숙소가 없어요', msg: '아래에서 숙소를 등록해 주세요.'),
+          const EmptyState('아직 숙소가 없어요', msg: '숙소를 등록하면 관리자가 확인한 뒤 여기에 나와요.'),
         for (final st in list)
           CardBox(
             margin: const EdgeInsets.symmetric(vertical: 6),
@@ -236,6 +239,36 @@ class OpHomeScreen extends StatelessWidget {
           secondary: true,
           onTap: () => go(context, 'op-add'),
         ),
+        // 승인 대기 · 반려된 등록 요청
+        if (s.myStayRequests.any((r) => !r.approved)) ...[
+          const H2('등록 요청'),
+          for (final r in s.myStayRequests.where((r) => !r.approved))
+            CardBox(
+              margin: const EdgeInsets.symmetric(vertical: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          r.name,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      VPill(r.pending ? V.pe : V.no, r.statusLabel),
+                    ],
+                  ),
+                  Muted('${r.type} · ${r.address}'),
+                  if (r.claim != null) Muted('공공데이터 숙소 「${r.claim}」에 연결 요청'),
+                  if (r.pending)
+                    const Muted('관리자가 확인하면 내 숙소에 나오고 예약을 받을 수 있어요.'),
+                  if (!r.pending && r.reason.isNotEmpty)
+                    InfoBox.text('반려 사유: ${r.reason}', color: p.no),
+                ],
+              ),
+            ),
+        ],
       ],
     );
   }
@@ -485,7 +518,10 @@ class _OpAddStayScreenState extends State<OpAddStayScreen> {
       top: const TopBar('숙소 등록', back: 'op-home'),
       bottom: const RoleTabs('o', 'op-home'),
       children: [
-        const Muted('등록한 숙소는 학생 앱의 숙소 목록에 바로 나와요. 정책을 저장하면 입실 판정도 보여 줘요.'),
+        const Muted(
+          '등록을 요청하면 관리자에게 알림이 가요. 관리자가 승인하면 학생 앱에 나오고 예약을 받을 수 있어요. '
+          '공공데이터에 이미 있는 숙소면 그 숙소에 연결을 요청해요.',
+        ),
         Field(
           '숙소 이름',
           first: true,
@@ -525,7 +561,7 @@ class _OpAddStayScreenState extends State<OpAddStayScreen> {
         ),
         if (err.isNotEmpty) InfoBox.text(err, color: p.no),
         Btn(
-          busy ? '등록 중…' : '등록하기',
+          busy ? '요청 중…' : '등록 요청하기',
           onTap: busy
               ? null
               : () async {
@@ -542,7 +578,14 @@ class _OpAddStayScreenState extends State<OpAddStayScreen> {
                     busy = false;
                     err = e ?? '';
                   });
-                  if (e == null) go(context, 'op-stay');
+                  if (e == null) {
+                    go(context, 'op-home');
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('등록 요청을 보냈어요. 관리자가 승인하면 내 숙소에 나와요.'),
+                      ),
+                    );
+                  }
                 },
         ),
       ],

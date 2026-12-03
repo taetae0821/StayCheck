@@ -877,6 +877,7 @@ class RoleTabs extends StatelessWidget {
     'a': [
       ('ad-home', '대시보드', Icons.grid_view),
       ('ad-acc', '운영자 계정', Icons.group_outlined),
+      ('ad-req', '등록 요청', Icons.add_business_outlined),
       ('staff-logout', '로그아웃', Icons.logout),
     ],
   };
@@ -884,6 +885,7 @@ class RoleTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
+    final waiting = role == 'a' ? context.s.pendingStayRequests : 0;
     return Container(
       decoration: BoxDecoration(
         color: p.card,
@@ -920,10 +922,15 @@ class RoleTabs extends StatelessWidget {
                             color: r == current ? p.ac : null,
                             borderRadius: BorderRadius.circular(999),
                           ),
-                          child: Icon(
-                            icon,
-                            size: 22,
-                            color: r == current ? ink : p.mu,
+                          // 관리자 알림: 승인 대기 중인 숙소 등록 요청 수
+                          child: Badge(
+                            isLabelVisible: r == 'ad-req' && waiting > 0,
+                            label: Text('$waiting'),
+                            child: Icon(
+                              icon,
+                              size: 22,
+                              color: r == current ? ink : p.mu,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 1),

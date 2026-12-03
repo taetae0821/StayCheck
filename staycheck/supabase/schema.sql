@@ -69,7 +69,7 @@ create or replace function public.set_operator(p_email text, p_name text, p_stay
 returns void language plpgsql security definer set search_path = public as $$
 begin
   if not public.is_admin() then raise exception '관리자만 할 수 있어요'; end if;
-  update profiles set role = 'operator', name = p_name, stay_name = p_stay
+  update profiles set role = 'operator', name = p_name, stay_name = nullif(trim(p_stay), '')
    where email = lower(trim(p_email)) and role <> 'admin';
   if not found then raise exception '해당 이메일 계정이 없어요'; end if;
 end;
@@ -160,23 +160,41 @@ create table if not exists public.stays (
 );
 alter table public.stays enable row level security;
 
+-- 등록 요청 → 관리자 승인 흐름
+alter table public.stays add column if not exists status text not null default 'pending'
+  check (status in ('pending', 'approved', 'rejected'));
+alter table public.stays add column if not exists claim text;          -- 공공데이터에 이미 있는 숙소면 그 이름
+alter table public.stays add column if not exists reject_reason text;
+alter table public.stays add column if not exists reviewed_at timestamptz;
+
 -- 이 숙소를 내가 맡았는지: 관리자가 맡긴 숙소이거나 내가 등록한 숙소
 create or replace function public.owns_stay(p_name text) returns boolean
 language sql stable security definer set search_path = public as $$
-  select p_name = public.my_stay()
-      or exists (select 1 from stays where name = p_name and created_by = auth.uid());
+  select coalesce(p_name = public.my_stay(), false)
+      or exists (
+        select 1 from stays
+        where created_by = auth.uid() and status = 'approved'
+          and coalesce(claim, name) = p_name
+      );
 $$;
 
 drop policy if exists "stays: 누구나 조회" on public.stays;
-create policy "stays: 누구나 조회" on public.stays for select using (true);
+create policy "stays: 누구나 조회" on public.stays for select using (
+  status = 'approved' or created_by = auth.uid() or public.is_admin()
+);
 
 drop policy if exists "stays: 운영자·관리자 등록" on public.stays;
 create policy "stays: 운영자·관리자 등록" on public.stays
-  for insert with check (public.is_admin() or public.is_operator());
+  for insert with check (
+    (public.is_admin() or public.is_operator())
+    and status = 'pending' and created_by = auth.uid()
+  );
   
+-- 승인·반려는 관리자만
 drop policy if exists "stays: 등록자·관리자 수정" on public.stays;
-create policy "stays: 등록자·관리자 수정" on public.stays
-  for update using (created_by = auth.uid() or public.is_admin());
+drop policy if exists "stays: 관리자 승인" on public.stays;
+create policy "stays: 관리자 승인" on public.stays
+  for update using (public.is_admin()) with check (public.is_admin());
 
 drop policy if exists "stays: 관리자 삭제" on public.stays;
 create policy "stays: 관리자 삭제" on public.stays
@@ -206,7 +224,7 @@ create or replace function public.operated_stays() returns setof text
 language sql stable security definer set search_path = public as $$
   select stay_name from profiles where role = 'operator' and stay_name is not null
   union
-  select name from stays;
+  select coalesce(claim, name) from stays where status = 'approved';
 $$;
 grant execute on function public.operated_stays() to anon, authenticated;
 

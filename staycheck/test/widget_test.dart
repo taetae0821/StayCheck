@@ -508,8 +508,10 @@ void main() {
     expect(checkBirth('20121202', now), isNull); // 오늘 만 14세
     expect(checkBirth('20090315', now), isNull);
   });
-  test('운영자가 등록한 숙소가 학생 목록과 내 숙소에 나온다', () async {
+  test('운영자 숙소 등록 → 관리자 알림 → 승인하면 공개, 반려하면 사유', () async {
     final s = AppState()..staff = 'gyeongpo@mail.com';
+    final waiting0 = s.pendingStayRequests; // 시연 요청 1건
+    expect(waiting0, 1);
     expect(s.opStayNames, ['경포비치호텔']);
     expect(
       await s.registerStay(
@@ -523,24 +525,64 @@ void main() {
     );
     expect(
       await s.registerStay(
-        name: '솔바람 펜션',
+        name: '바다향기펜션',
         type: '펜션',
-        address: '강원특별자치도 강릉시 사천면 해안로 123',
+        address: '강원특별자치도 강릉시 사천면 해안로 200',
         tel: '033-123-4567',
         rooms: 5,
       ),
       isNull,
     );
-    final st = stayByName('솔바람 펜션')!;
+    // 승인 전: 관리자 알림만 늘고, 학생 목록·내 숙소에는 없다
+    expect(s.pendingStayRequests, waiting0 + 1);
+    expect(stayByName('바다향기펜션'), isNull);
+    expect(s.opStayNames, ['경포비치호텔']);
+    expect(s.myStayRequests.first.statusLabel, '승인 대기');
+    // 같은 숙소를 또 요청할 수 없다
+    expect(
+      await s.registerStay(
+        name: '바다향기펜션',
+        type: '펜션',
+        address: 'x',
+        tel: '',
+        rooms: 1,
+      ),
+      isNotNull,
+    );
+    // 관리자 승인
+    final req = s.myStayRequests.first;
+    s.staff = 'admin';
+    expect(
+      await s.reviewStayRequest(req, approve: false),
+      isNotNull,
+    ); // 사유 없이 반려 불가
+    expect(await s.reviewStayRequest(req, approve: true), isNull);
+    expect(s.pendingStayRequests, waiting0);
+    final st = stayByName('바다향기펜션')!;
     expect(st.type, '펜션');
-    expect(st.v, V.pe); // 정책을 저장하기 전에는 추가 확인 필요
-    expect(s.opStayNames, ['경포비치호텔', '솔바람 펜션']);
-    expect(s.opStay, '솔바람 펜션'); // 등록하면 그 숙소를 보고 있다
-    savePolicy(s);
-    expect(st.v, V.co);
-    // 다른 운영자의 내 숙소에는 안 나온다
-    s.staff = 'yaja@mail.com';
-    expect(s.opStayNames.contains('솔바람 펜션'), isFalse);
+    expect(s.bookable(st), isTrue);
+    s.staff = 'gyeongpo@mail.com';
+    expect(s.opStayNames, ['경포비치호텔', '바다향기펜션']);
+    // 공공데이터에 이미 있는 숙소는 새로 만들지 않고 연결 요청, 반려하면 사유가 남는다
+    expect(
+      await s.registerStay(
+        name: '호텔 이스트나인',
+        type: '호텔',
+        address: '강릉시',
+        tel: '',
+        rooms: 10,
+      ),
+      isNull,
+    );
+    final claim = s.myStayRequests.first;
+    expect(claim.claim, '호텔 이스트나인');
+    s.staff = 'admin';
+    expect(
+      await s.reviewStayRequest(claim, approve: false, reason: '사업자 확인 불가'),
+      isNull,
+    );
+    expect(claim.statusLabel, '반려됨');
+    expect(claim.reason, '사업자 확인 불가');
     s.reset();
     policies.clear();
   });
@@ -652,5 +694,25 @@ void main() {
     expect(s.accounts.length, before + 1);
     expect(find.textContaining('new@stay.check 계정을 만들었어요'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+  testWidgets('관리자: 대시보드 알림 → 등록 요청 화면에서 승인', (tester) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final s = AppState()..staff = 'admin';
+    await tester.pumpWidget(StayCheckApp(state: s, initialRoute: 'ad-home'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('새 숙소 등록 요청 1건'), findsOneWidget);
+    expect(find.text('1'), findsWidgets); // 탭 배지
+    await tester.tap(find.textContaining('새 숙소 등록 요청'));
+    await tester.pumpAndSettle();
+    expect(find.text('솔바람펜션'), findsOneWidget);
+    expect(find.textContaining('이사장'), findsOneWidget); // 요청자
+    await tester.tap(find.text('승인'));
+    await tester.pumpAndSettle();
+    expect(s.pendingStayRequests, 0);
+    expect(stayByName('솔바람펜션'), isNotNull);
+    expect(tester.takeException(), isNull);
+    s.reset();
   });
 }

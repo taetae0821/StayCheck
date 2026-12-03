@@ -68,6 +68,42 @@ String stayDates(DateTime checkIn, int nights) =>
 String dayLabel(DateTime d) =>
     '${_md(d)} (${const ['월', '화', '수', '목', '금', '토', '일'][d.weekday - 1]})';
 
+/// 운영자의 숙소 등록 요청. 관리자가 승인해야 앱에 공개되고 예약을 받는다.
+class StayRequest {
+  String id;
+  final String name, type, address, tel;
+  final int rooms;
+  final String? owner; // 요청한 운영자 (DB 모드: 사용자 id, 시연 모드: 이메일)
+  final String? claim; // 공공데이터에 이미 있는 숙소면 그 이름 (연결 요청)
+  String status; // pending · approved · rejected
+  String reason; // 반려 사유
+  final DateTime created;
+  StayRequest({
+    required this.id,
+    required this.name,
+    required this.type,
+    required this.address,
+    required this.tel,
+    required this.rooms,
+    required this.owner,
+    this.claim,
+    this.status = 'pending',
+    this.reason = '',
+    DateTime? created,
+  }) : created = created ?? DateTime.now();
+
+  /// 앱에서 쓰는 숙소 이름 (연결 요청이면 공공데이터 숙소 이름)
+  String get stayName => claim ?? name;
+  bool get pending => status == 'pending';
+  bool get approved => status == 'approved';
+
+  String get statusLabel => switch (status) {
+    'approved' => '승인됨',
+    'rejected' => '반려됨',
+    _ => '승인 대기',
+  };
+}
+
 class OpAccount {
   String name, email, stay, pw;
   final String? id; // Supabase 사용자 id (DB 모드)
@@ -164,6 +200,12 @@ class AppState extends ChangeNotifier {
 
   /// 운영자가 지금 보고 있는 숙소 이름 (내 숙소 목록에서 고른 곳)
   String? opCur;
+
+  /// 운영자의 숙소 등록 요청 (관리자 승인 대기 · 승인 · 반려)
+  late List<StayRequest> stayRequests;
+
+  /// 관리자 알림: 승인을 기다리는 숙소 등록 요청 수
+  int get pendingStayRequests => stayRequests.where((r) => r.pending).length;
   late String reqTab;
   late Policy policy;
   late String policySaved;
@@ -276,6 +318,21 @@ class AppState extends ChangeNotifier {
     staff = null;
     opCur = null;
     StayDb.all.removeWhere((s) => s.source == 'operator');
+    // 시연 모드: 관리자 알림을 보여 줄 등록 요청 한 건
+    stayRequests = backend != null
+        ? []
+        : [
+            StayRequest(
+              id: 'demo-1',
+              name: '솔바람펜션',
+              type: '펜션',
+              address: '강원특별자치도 강릉시 사천면 해안로 123',
+              tel: '033-640-1234',
+              rooms: 6,
+              owner: 'yaja@mail.com',
+              created: DateTime.now().subtract(const Duration(hours: 3)),
+            ),
+          ];
     reqTab = '승인 대기';
     policy = Policy(
       esc: '조건부',
@@ -405,11 +462,12 @@ class AppState extends ChangeNotifier {
   Set<String> get operatedStays => {
     if (online)
       ...operated
-    else
+    else ...[
       for (final a in accounts)
         if (a.stay.isNotEmpty) a.stay,
-    for (final s in stays)
-      if (s.source == 'operator') s.n,
+      for (final r in stayRequests)
+        if (r.approved) r.stayName,
+    ],
   };
 
   bool bookable(Stay s) => operatedStays.contains(s.n);
@@ -598,12 +656,11 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 운영자가 등록한 숙소를 DB에서 읽어 숙소 목록에 넣는다.
+  /// 숙소 등록 요청을 DB에서 읽는다 (관리자: 전부, 운영자: 내 요청 + 승인된 숙소).
   Future<void> loadRegistered() async {
-    final rows = await backend!.registeredStays();
-    StayDb.putRegistered([
-      for (final r in rows)
-        registeredStay(
+    stayRequests = [
+      for (final r in await backend!.registeredStays())
+        StayRequest(
           id: '${r['id']}',
           name: '${r['name']}',
           type: '${r['kind']}',
@@ -611,15 +668,59 @@ class AppState extends ChangeNotifier {
           tel: '${r['tel'] ?? ''}',
           rooms: (r['rooms'] as num?)?.toInt() ?? 0,
           owner: r['created_by'] as String?,
+          claim: r['claim'] as String?,
+          status: '${r['status'] ?? 'pending'}',
+          reason: '${r['reject_reason'] ?? ''}',
+          created: DateTime.tryParse('${r['created_at']}'),
         ),
-    ]);
+    ];
+    applyApproved();
     notifyListeners();
+  }
+
+  /// 승인된 새 숙소를 숙소 목록에 넣는다 (승인 대기·반려는 학생 앱에 안 보인다).
+  void applyApproved() {
+    StayDb.all.removeWhere((s) => s.source == 'operator');
+    StayDb.putRegistered([
+      for (final r in stayRequests)
+        if (r.approved && r.claim == null)
+          registeredStay(
+            id: r.id,
+            name: r.name,
+            type: r.type,
+            address: r.address,
+            tel: r.tel,
+            rooms: r.rooms,
+            owner: r.owner,
+          ),
+    ]);
   }
 
   /// 내가 등록한 숙소를 구분하는 값 (DB 모드: 사용자 id, 시연 모드: 이메일)
   String? get meKey => online ? backend!.uid : (staff ?? userEmail);
 
-  /// 운영자 숙소 등록. 실패하면 오류 문구, 성공하면 null.
+  /// 운영자 한 명의 숙소: 맡긴 숙소 + 승인된 등록 요청
+  List<String> stayNamesOf(OpAccount a) => {
+    if (a.stay.isNotEmpty) a.stay,
+    for (final r in stayRequests)
+      if (r.approved && (r.owner == a.email || r.owner == a.id)) r.stayName,
+  }.toList();
+
+  /// 등록 요청한 운영자 (이름 · 이메일)
+  String requesterOf(StayRequest r) {
+    final a = accounts
+        .where((a) => a.email == r.owner || (a.id != null && a.id == r.owner))
+        .firstOrNull;
+    return a == null ? '운영자' : '${a.name} (${a.email})';
+  }
+
+  /// 내 숙소 등록 요청 (최근 것 먼저)
+  List<StayRequest> get myStayRequests =>
+      stayRequests.where((r) => r.owner == meKey).toList()
+        ..sort((a, b) => b.created.compareTo(a.created));
+
+  /// 운영자 숙소 등록 요청. 관리자가 승인해야 공개된다. 실패하면 오류 문구.
+  /// 공공데이터에 이미 있는 숙소 이름이면 새로 만들지 않고 그 숙소에 연결을 요청한다.
   Future<String?> registerStay({
     required String name,
     required String type,
@@ -627,38 +728,68 @@ class AppState extends ChangeNotifier {
     required String tel,
     required int rooms,
   }) async {
-    if (name.trim().isEmpty) return '숙소 이름을 입력해 주세요';
+    final n = name.trim();
+    if (n.isEmpty) return '숙소 이름을 입력해 주세요';
     if (address.trim().isEmpty) return '주소를 입력해 주세요';
-    if (StayDb.all.any((s) => s.open && s.n == name.trim())) {
-      return '같은 이름의 숙소가 이미 있어요';
+    final existing = stays
+        .where((s) => s.source != 'operator' && normName(s.n) == normName(n))
+        .firstOrNull;
+    final key = existing?.n ?? n;
+    if (operatedStays.contains(key)) return '이미 운영자가 있는 숙소예요';
+    if (stayRequests.any((r) => r.pending && r.stayName == key)) {
+      return '이미 승인을 기다리는 등록 요청이 있어요';
     }
-    var id = '${DateTime.now().millisecondsSinceEpoch}';
+    final req = StayRequest(
+      id: '${DateTime.now().millisecondsSinceEpoch}',
+      name: n,
+      type: type,
+      address: address.trim(),
+      tel: tel.trim(),
+      rooms: rooms,
+      owner: meKey,
+      claim: existing?.n,
+    );
     if (online) {
       try {
         final r = await backend!.addStay(
-          name: name,
+          name: n,
           type: type,
           address: address,
           tel: tel,
           rooms: rooms,
+          claim: existing?.n,
         );
-        id = '${r['id']}';
+        req.id = '${r['id']}';
       } catch (e) {
         return backendError(e);
       }
     }
-    StayDb.putRegistered([
-      registeredStay(
-        id: id,
-        name: name,
-        type: type,
-        address: address,
-        tel: tel,
-        rooms: rooms,
-        owner: meKey,
-      ),
-    ]);
-    opCur = name.trim();
+    stayRequests.insert(0, req);
+    notifyListeners();
+    return null;
+  }
+
+  /// 관리자: 등록 요청 승인·반려. 실패하면 오류 문구.
+  Future<String?> reviewStayRequest(
+    StayRequest r, {
+    required bool approve,
+    String reason = '',
+  }) async {
+    if (!approve && reason.trim().isEmpty) return '반려 사유를 적어 주세요';
+    if (approve && operatedStays.contains(r.stayName)) {
+      return '이미 운영자가 있는 숙소예요';
+    }
+    if (online) {
+      try {
+        await backend!.reviewStay(r.id, approve: approve, reason: reason);
+      } catch (e) {
+        return backendError(e);
+      }
+    }
+    r.status = approve ? 'approved' : 'rejected';
+    r.reason = approve ? '' : reason.trim();
+    applyApproved();
+    if (online && approve) await bg((b) => loadOperated());
     notifyListeners();
     return null;
   }
