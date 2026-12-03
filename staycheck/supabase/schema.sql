@@ -25,6 +25,12 @@ language sql stable security definer set search_path = public as $$
   select stay_name from profiles where id = auth.uid() and role = 'operator';
 $$;
 
+-- 운영자인지
+create or replace function public.is_operator() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from profiles where id = auth.uid() and role = 'operator');
+$$;
+
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
@@ -148,12 +154,19 @@ create table if not exists public.stays (
 );
 alter table public.stays enable row level security;
 
+-- 이 숙소를 내가 맡았는지: 관리자가 맡긴 숙소이거나 내가 등록한 숙소
+create or replace function public.owns_stay(p_name text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select p_name = public.my_stay()
+      or exists (select 1 from stays where name = p_name and created_by = auth.uid());
+$$;
+
 drop policy if exists "stays: 누구나 조회" on public.stays;
 create policy "stays: 누구나 조회" on public.stays for select using (true);
 
 drop policy if exists "stays: 운영자·관리자 등록" on public.stays;
 create policy "stays: 운영자·관리자 등록" on public.stays
-  for insert with check (public.is_admin() or public.my_stay() is not null);
+  for insert with check (public.is_admin() or public.is_operator());
 
 drop policy if exists "stays: 등록자·관리자 수정" on public.stays;
 create policy "stays: 등록자·관리자 수정" on public.stays
@@ -162,6 +175,23 @@ create policy "stays: 등록자·관리자 수정" on public.stays
 drop policy if exists "stays: 관리자 삭제" on public.stays;
 create policy "stays: 관리자 삭제" on public.stays
   for delete using (public.is_admin());
+
+-- ───────────────── 내가 등록한 숙소도 정책·문의를 다룰 수 있게 ─────────────────
+-- (owns_stay 는 stays 테이블이 있어야 만들 수 있어서 여기서 정책을 다시 만든다)
+drop policy if exists "stay_policies: 담당 운영자·관리자 저장" on public.stay_policies;
+create policy "stay_policies: 담당 운영자·관리자 저장" on public.stay_policies
+  for all using (public.is_admin() or public.owns_stay(stay_name))
+  with check (public.is_admin() or public.owns_stay(stay_name));
+
+drop policy if exists "inquiries: 작성자·담당 운영자·관리자 조회" on public.inquiries;
+create policy "inquiries: 작성자·담당 운영자·관리자 조회" on public.inquiries
+  for select using (
+    user_id = auth.uid() or public.owns_stay(stay_name) or public.is_admin()
+  );
+
+drop policy if exists "inquiries: 담당 운영자·관리자 답변" on public.inquiries;
+create policy "inquiries: 담당 운영자·관리자 답변" on public.inquiries
+  for update using (public.owns_stay(stay_name) or public.is_admin());
 
 -- ───────────────── 첫 관리자 지정 ─────────────────
 -- 앱에서 관리자로 쓸 이메일로 먼저 회원가입한 뒤, 아래 줄의 이메일을 바꿔 실행:

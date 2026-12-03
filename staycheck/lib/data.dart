@@ -208,10 +208,14 @@ class Stay {
   final int western, korean; // 양실수, 한실수
   final String licensed, modified; // 인허가일자, 최종수정시점
   final double area; // 소재지면적(㎡)
-  final String source; // 'csv', 'api'(관광공사에서 추가), 'survey'(숙소데이터에서 추가)
+  final String
+  source; // 'csv', 'api'(관광공사), 'survey'(숙소데이터), 'operator'(운영자 등록)
 
   /// 숙소데이터.csv 의 숙소ID (조사한 숙소만)
   String? surveyId;
+
+  /// 운영자가 앱에서 등록한 숙소: 등록한 사람(DB 모드는 사용자 id, 시연 모드는 이메일)과 유형
+  String? owner, fixedType;
 
   // 한국관광공사 TourAPI에서 채움
   String? contentId, image, apiCat;
@@ -285,6 +289,7 @@ class Stay {
 
   /// 앱에서 쓰는 숙소 유형
   String get type {
+    if (fixedType != null) return fixedType!;
     final c = apiCat ?? '';
     if (n.contains('풀빌라')) return '풀빌라';
     if (n.contains('게스트') || c == 'B02011100') return '게스트하우스';
@@ -441,6 +446,15 @@ class StayDb {
     sort();
   }
 
+  /// 운영자가 등록한 숙소를 목록에 넣는다 (같은 id가 있으면 바꾼다).
+  static void putRegistered(List<Stay> list) {
+    final ids = {for (final s in list) s.id};
+    all.removeWhere((s) => s.source == 'operator' && ids.contains(s.id));
+    all.addAll(list);
+    sort();
+    assignAiPhotos();
+  }
+
   /// 조사 데이터를 떼어 낸다 (공공데이터만으로 시험할 때).
   static void clearSurvey() {
     all.removeWhere((s) => s.source == 'survey');
@@ -560,6 +574,37 @@ class StayDb {
 List<Stay> get stays => StayDb.open;
 
 Stay stayById(String id) => stays.firstWhere((s) => s.id == id);
+
+/// 운영자가 앱에서 숙소를 등록할 때 고르는 유형
+const registerTypes = ['펜션', '호텔', '모텔·여관', '게스트하우스', '풀빌라', '리조트', '기타'];
+
+/// 운영자 등록 숙소 (DB stays 행 또는 시연 모드 입력값)
+Stay registeredStay({
+  required String id,
+  required String name,
+  required String type,
+  required String address,
+  required String tel,
+  required int rooms,
+  String? owner,
+}) =>
+    Stay(
+        id: 'op-$id',
+        n: name.trim(),
+        kind: type == '모텔·여관' ? '모텔' : type,
+        status: '영업/정상',
+        road: address.trim(),
+        jibun: '',
+        rawTel: tel.trim(),
+        western: rooms,
+        korean: 0,
+        licensed: '',
+        modified: '',
+        area: 0,
+        source: 'operator',
+      )
+      ..owner = owner
+      ..fixedType = registerTypes.contains(type) ? type : '기타';
 Stay? stayByName(String n) => stays.where((s) => s.n == n).firstOrNull;
 
 /// 메인 추천 숙소

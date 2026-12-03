@@ -499,4 +499,57 @@ void main() {
     expect(checkBirth('20121202', now), isNull); // 오늘 만 14세
     expect(checkBirth('20090315', now), isNull);
   });
+  test('운영자가 등록한 숙소가 학생 목록과 내 숙소에 나온다', () async {
+    final s = AppState()..staff = 'gyeongpo@mail.com';
+    expect(s.opStayNames, ['경포비치호텔']);
+    expect(
+      await s.registerStay(
+        name: '',
+        type: '펜션',
+        address: '강릉시',
+        tel: '',
+        rooms: 3,
+      ),
+      isNotNull,
+    );
+    expect(
+      await s.registerStay(
+        name: '솔바람 펜션',
+        type: '펜션',
+        address: '강원특별자치도 강릉시 사천면 해안로 123',
+        tel: '033-123-4567',
+        rooms: 5,
+      ),
+      isNull,
+    );
+    final st = stayByName('솔바람 펜션')!;
+    expect(st.type, '펜션');
+    expect(st.v, V.pe); // 정책을 저장하기 전에는 추가 확인 필요
+    expect(s.opStayNames, ['경포비치호텔', '솔바람 펜션']);
+    expect(s.opStay, '솔바람 펜션'); // 등록하면 그 숙소를 보고 있다
+    savePolicy(s);
+    expect(st.v, V.co);
+    // 다른 운영자의 내 숙소에는 안 나온다
+    s.staff = 'yaja@mail.com';
+    expect(s.opStayNames.contains('솔바람 펜션'), isFalse);
+    s.reset();
+    policies.clear();
+  });
+
+  testWidgets('운영자 숙소 화면: 정책 수정과 문의 탭', (tester) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final s = AppState()..staff = 'gyeongpo@mail.com';
+    await tester.pumpWidget(StayCheckApp(state: s, initialRoute: 'op-home'));
+    await tester.pumpAndSettle();
+    expect(find.text('숙소 등록'), findsOneWidget);
+    await tester.tap(find.text('경포비치호텔'));
+    await tester.pumpAndSettle();
+    expect(find.text('정책 저장'), findsOneWidget);
+    await tester.tap(find.textContaining('문의').first);
+    await tester.pumpAndSettle();
+    expect(find.text('답변 대기'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
 }

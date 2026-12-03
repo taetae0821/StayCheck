@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data.dart';
 import '../nav.dart';
 import '../state.dart';
+import '../widgets/kit.dart';
 import '../widgets/ui.dart';
 import 'guardian.dart';
 
@@ -26,13 +27,35 @@ extension OpX on AppState {
   OpAccount? get opAccount =>
       accounts.where((a) => a.email == staff).firstOrNull;
 
-  /// 로그인한 운영자의 숙소 이름 (없으면 추천 숙소로 시연).
-  String get opStay => opAccount?.stay ?? featuredName;
+  /// 내 숙소: 관리자가 맡긴 숙소 + 내가 앱에서 등록한 숙소.
+  List<Stay> get opStays {
+    final assigned =
+        opAccount?.stay ?? (staff == 'admin' ? null : featuredName);
+    final me = meKey;
+    return [
+      if (assigned != null && assigned.isNotEmpty) ?stayByName(assigned),
+      ...stays.where((s) => s.source == 'operator' && s.owner == me),
+    ];
+  }
 
-  bool get hasRequestForOp => submitted && stay.n == opStay;
+  List<String> get opStayNames => [for (final s in opStays) s.n];
+
+  /// 지금 보고 있는 숙소 이름 (고르지 않았으면 첫 숙소, 없으면 추천 숙소로 시연).
+  String get opStay =>
+      opCur ?? opStays.firstOrNull?.n ?? opAccount?.stay ?? featuredName;
+
+  bool get hasRequestForOp => submitted && opStayNames.contains(stay.n);
   int get pendingRequests => hasRequestForOp && appr == 0 ? 1 : 0;
-  int get pendingInquiries =>
-      inquiries.where((x) => x.n == opStay && !x.answered).length;
+
+  /// 내 숙소 전체의 답변 대기 문의 (숙소 이름을 주면 그 숙소만)
+  int pendingInquiriesFor([String? name]) => inquiries
+      .where(
+        (x) =>
+            (name == null ? opStayNames.contains(x.n) : x.n == name) &&
+            !x.answered,
+      )
+      .length;
+  int get pendingInquiries => pendingInquiriesFor();
 }
 
 /// 운영자 정책 저장: 이 숙소의 입실 판정이 바뀐다. 실패하면 오류 문구.
@@ -111,17 +134,16 @@ class StatRow extends StatelessWidget {
 }
 
 /// 운영자 홈: 숙소 정책 관리.
+/// 운영자 홈: 내 숙소 목록. 숙소를 누르면 정책 수정 · 문의로 간다.
 class OpHomeScreen extends StatelessWidget {
   const OpHomeScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     final s = context.s;
-    final p = context.pal;
-    final pol = s.policy;
-    final st = stayByName(s.opStay) ?? stays.first;
+    final list = s.opStays;
     return AppPage(
-      top: TopBar('내 숙소 · ${s.opStay}'),
+      top: const TopBar('내 숙소'),
       bottom: const RoleTabs('o', 'op-home'),
       children: [
         StatRow([
@@ -136,26 +158,162 @@ class OpHomeScreen extends StatelessWidget {
             onTap: () => go(context, 'op-inq'),
           ),
         ]),
-        CardBox(
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+        H2('숙소 ${list.length}곳'),
+        if (list.isEmpty)
+          const EmptyState('아직 숙소가 없어요', msg: '아래에서 숙소를 등록해 주세요.'),
+        for (final st in list)
+          CardBox(
+            margin: const EdgeInsets.symmetric(vertical: 6),
+            onTap: () {
+              s.update(() {
+                s.opCur = st.n;
+                s.policySaved = '';
+              });
+              go(context, 'op-stay');
+            },
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        st.n,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      Muted('${st.type} · ${st.addr}'),
+                      if (s.pendingInquiriesFor(st.n) > 0)
+                        Muted('답변 대기 문의 ${s.pendingInquiriesFor(st.n)}건'),
+                    ],
+                  ),
+                ),
+                VPill(st.v),
+                const Icon(Icons.chevron_right),
+              ],
+            ),
+          ),
+        Btn(
+          '숙소 등록',
+          icon: Icons.add,
+          secondary: true,
+          onTap: () => go(context, 'op-add'),
+        ),
+      ],
+    );
+  }
+}
+
+/// 숙소 한 곳: 정책 수정 · 문의
+class OpStayScreen extends StatefulWidget {
+  const OpStayScreen({super.key});
+
+  @override
+  State<OpStayScreen> createState() => _OpStayScreenState();
+}
+
+class _OpStayScreenState extends State<OpStayScreen> {
+  String tab = '정책 수정';
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.s;
+    final st = stayByName(s.opStay);
+    final waiting = s.pendingInquiriesFor(s.opStay);
+    return AppPage(
+      top: TopBar(s.opStay, back: 'op-home'),
+      bottom: const RoleTabs('o', 'op-home'),
+      children: [
+        if (st != null)
+          CardBox(
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${st.type} · ${st.loc}',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      Muted(st.addr),
+                    ],
+                  ),
+                ),
+                VPill(st.v, '앱 표시: ${st.v.label}'),
+              ],
+            ),
+          ),
+        const SizedBox(height: 8),
+        Segmented(
+          options: ['정책 수정', waiting > 0 ? '문의 $waiting' : '문의'],
+          value: tab == '정책 수정' ? tab : (waiting > 0 ? '문의 $waiting' : '문의'),
+          onChanged: (v) => setState(() => tab = v.startsWith('문의') ? '문의' : v),
+        ),
+        const SizedBox(height: 8),
+        if (tab == '정책 수정') const PolicyForm() else StayInquiries(s.opStay),
+      ],
+    );
+  }
+}
+
+/// 숙소 하나의 문의 목록 (누르면 문의 상세로)
+class StayInquiries extends StatelessWidget {
+  final String stayName;
+  const StayInquiries(this.stayName, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.s;
+    final list = s.inquiries.where((x) => x.n == stayName).toList();
+    if (list.isEmpty) return const EmptyState('받은 문의가 없어요');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final x in list)
+          CardBox(
+            margin: const EdgeInsets.symmetric(vertical: 6),
+            onTap: () =>
+                Navigator.of(context).pushNamed('op-inq-d', arguments: x.id),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
                   children: [
-                    Text(
-                      st.n,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    Expanded(
+                      child: Text(
+                        '${x.d} · ${x.room}',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
                     ),
-                    Muted(st.addr),
+                    x.answered
+                        ? const VPill(V.ok, '답변 완료')
+                        : const VPill(V.co, '답변 대기'),
                   ],
                 ),
-              ),
-              VPill(st.v, '앱 표시: ${st.v.label}'),
-            ],
+                const SizedBox(height: 4),
+                Muted(
+                  x.text.length > 56 ? '${x.text.substring(0, 56)}…' : x.text,
+                ),
+              ],
+            ),
           ),
-        ),
-        const H2('청소년 숙박 정책'),
+      ],
+    );
+  }
+}
+
+/// 청소년 숙박 정책 입력 (지금 보고 있는 숙소에 저장)
+class PolicyForm extends StatelessWidget {
+  const PolicyForm({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.s;
+    final p = context.pal;
+    final pol = s.policy;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
         const Muted('입력한 정책으로 학생에게 입실 판정을 보여 줘요.'),
         CardBox(
           child: Column(
@@ -242,6 +400,92 @@ class OpHomeScreen extends StatelessWidget {
               ).showSnackBar(SnackBar(content: Text(err)));
             }
           },
+        ),
+      ],
+    );
+  }
+}
+
+/// 운영자 숙소 등록: 등록하면 학생 앱의 숙소 목록에도 나온다.
+class OpAddStayScreen extends StatefulWidget {
+  const OpAddStayScreen({super.key});
+
+  @override
+  State<OpAddStayScreen> createState() => _OpAddStayScreenState();
+}
+
+class _OpAddStayScreenState extends State<OpAddStayScreen> {
+  String name = '', type = '펜션', address = '', tel = '', rooms = '';
+  String err = '';
+  bool busy = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.s;
+    final p = context.pal;
+    return AppPage(
+      top: const TopBar('숙소 등록', back: 'op-home'),
+      bottom: const RoleTabs('o', 'op-home'),
+      children: [
+        const Muted('등록한 숙소는 학생 앱의 숙소 목록에 바로 나와요. 정책을 저장하면 입실 판정도 보여 줘요.'),
+        Field(
+          '숙소 이름',
+          first: true,
+          TextIn(value: name, onChanged: (v) => setState(() => name = v)),
+        ),
+        Field(
+          '유형',
+          ChoiceGroup(
+            options: registerTypes,
+            isOn: (v) => type == v,
+            onTap: (v) => setState(() => type = v),
+          ),
+        ),
+        Field(
+          '주소',
+          TextIn(
+            value: address,
+            hint: '예: 강원특별자치도 강릉시 사천면 해안로 123',
+            onChanged: (v) => setState(() => address = v),
+          ),
+        ),
+        Field(
+          '전화번호',
+          TextIn(
+            value: tel,
+            keyboard: TextInputType.phone,
+            onChanged: (v) => setState(() => tel = v),
+          ),
+        ),
+        Field(
+          '객실 수',
+          TextIn(
+            value: rooms,
+            keyboard: TextInputType.number,
+            onChanged: (v) => setState(() => rooms = v),
+          ),
+        ),
+        if (err.isNotEmpty) InfoBox.text(err, color: p.no),
+        Btn(
+          busy ? '등록 중…' : '등록하기',
+          onTap: busy
+              ? null
+              : () async {
+                  setState(() => busy = true);
+                  final e = await s.registerStay(
+                    name: name,
+                    type: type,
+                    address: address,
+                    tel: tel,
+                    rooms: int.tryParse(rooms.trim()) ?? 0,
+                  );
+                  if (!context.mounted) return;
+                  setState(() {
+                    busy = false;
+                    err = e ?? '';
+                  });
+                  if (e == null) go(context, 'op-stay');
+                },
         ),
       ],
     );

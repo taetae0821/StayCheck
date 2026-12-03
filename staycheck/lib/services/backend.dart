@@ -95,6 +95,30 @@ class Backend {
   Future<void> removeOperator(String id) =>
       db.rpc('remove_operator', params: {'p_id': id});
 
+  // ── 운영자 등록 숙소 ──
+
+  Future<List<Map<String, dynamic>>> registeredStays() =>
+      db.from('stays').select().order('created_at');
+
+  /// 숙소를 등록하고 DB 행을 돌려준다.
+  Future<Map<String, dynamic>> addStay({
+    required String name,
+    required String type,
+    required String address,
+    required String tel,
+    required int rooms,
+  }) => db
+      .from('stays')
+      .insert({
+        'name': name.trim(),
+        'kind': type,
+        'address': address.trim(),
+        'tel': tel.trim(),
+        'rooms': rooms,
+      })
+      .select()
+      .single();
+
   // ── 찜 ──
 
   Future<Set<String>> favorites() async {

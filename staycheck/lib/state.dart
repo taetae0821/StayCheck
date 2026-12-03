@@ -109,6 +109,9 @@ class AppState extends ChangeNotifier {
 
   // ── 운영자 · 관리자 ──
   late String? staff; // 로그인한 운영자 이메일 또는 'admin'
+
+  /// 운영자가 지금 보고 있는 숙소 이름 (내 숙소 목록에서 고른 곳)
+  String? opCur;
   late String reqTab;
   late Policy policy;
   late String policySaved;
@@ -215,6 +218,8 @@ class AppState extends ChangeNotifier {
     userEmail = null;
 
     staff = null;
+    opCur = null;
+    StayDb.all.removeWhere((s) => s.source == 'operator');
     reqTab = '승인 대기';
     policy = Policy(
       esc: '조건부',
@@ -343,6 +348,7 @@ class AppState extends ChangeNotifier {
     final b = backend;
     if (b == null) return null;
     await bg((b) => loadPolicies());
+    await bg((b) => loadRegistered());
     if (!b.signedIn) return null;
     try {
       return await afterLogin();
@@ -386,6 +392,7 @@ class AppState extends ChangeNotifier {
     final b = backend;
     if (b == null) return;
     await loadPolicies();
+    await loadRegistered();
     if (userEmail != null) {
       fav = {for (final id in await b.favorites()) id: true};
     }
@@ -420,6 +427,71 @@ class AppState extends ChangeNotifier {
       });
     StayDb.sort();
     notifyListeners();
+  }
+
+  /// 운영자가 등록한 숙소를 DB에서 읽어 숙소 목록에 넣는다.
+  Future<void> loadRegistered() async {
+    final rows = await backend!.registeredStays();
+    StayDb.putRegistered([
+      for (final r in rows)
+        registeredStay(
+          id: '${r['id']}',
+          name: '${r['name']}',
+          type: '${r['kind']}',
+          address: '${r['address'] ?? ''}',
+          tel: '${r['tel'] ?? ''}',
+          rooms: (r['rooms'] as num?)?.toInt() ?? 0,
+          owner: r['created_by'] as String?,
+        ),
+    ]);
+    notifyListeners();
+  }
+
+  /// 내가 등록한 숙소를 구분하는 값 (DB 모드: 사용자 id, 시연 모드: 이메일)
+  String? get meKey => online ? backend!.uid : (staff ?? userEmail);
+
+  /// 운영자 숙소 등록. 실패하면 오류 문구, 성공하면 null.
+  Future<String?> registerStay({
+    required String name,
+    required String type,
+    required String address,
+    required String tel,
+    required int rooms,
+  }) async {
+    if (name.trim().isEmpty) return '숙소 이름을 입력해 주세요';
+    if (address.trim().isEmpty) return '주소를 입력해 주세요';
+    if (StayDb.all.any((s) => s.open && s.n == name.trim())) {
+      return '같은 이름의 숙소가 이미 있어요';
+    }
+    var id = '${DateTime.now().millisecondsSinceEpoch}';
+    if (online) {
+      try {
+        final r = await backend!.addStay(
+          name: name,
+          type: type,
+          address: address,
+          tel: tel,
+          rooms: rooms,
+        );
+        id = '${r['id']}';
+      } catch (e) {
+        return backendError(e);
+      }
+    }
+    StayDb.putRegistered([
+      registeredStay(
+        id: id,
+        name: name,
+        type: type,
+        address: address,
+        tel: tel,
+        rooms: rooms,
+        owner: meKey,
+      ),
+    ]);
+    opCur = name.trim();
+    notifyListeners();
+    return null;
   }
 
   Future<void> loadOperators() async {

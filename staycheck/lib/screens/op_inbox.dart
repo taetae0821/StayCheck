@@ -24,7 +24,8 @@ class OpInboxScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.s;
-    final list = s.inquiries.where((x) => x.n == s.opStay).toList();
+    final names = s.opStayNames;
+    final list = s.inquiries.where((x) => names.contains(x.n)).toList();
     return AppPage(
       top: TopBar('문의함 · 대기 ${s.pendingInquiries}건'),
       bottom: const RoleTabs('o', 'op-inq'),
@@ -41,7 +42,9 @@ class OpInboxScreen extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        '${_who(x)} 님 · ${x.room}',
+                        names.length > 1
+                            ? '${x.n} · ${_who(x)} 님'
+                            : '${_who(x)} 님 · ${x.room}',
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),

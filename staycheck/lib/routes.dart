@@ -43,6 +43,8 @@ final Map<String, ScreenBuilder> routes = {
   'g6': () => const GuardDoneScreen(),
   // 운영자
   'op-home': () => const OpHomeScreen(),
+  'op-stay': () => const OpStayScreen(),
+  'op-add': () => const OpAddStayScreen(),
   'op-req': () => const OpRequestsScreen(),
   'op-req-d': () => const OpRequestDetailScreen(),
   'op-inq': () => const OpInboxScreen(),
