@@ -46,6 +46,12 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
 
+-- 트리거를 만들기 전에 가입한 계정도 profiles 행을 만들어 준다 (이미 있으면 건너뜀).
+insert into public.profiles (id, email, name)
+select id, email, coalesce(raw_user_meta_data ->> 'name', '')
+from auth.users
+on conflict (id) do nothing;
+
 drop policy if exists "profiles: 본인 또는 관리자 조회" on public.profiles;
 create policy "profiles: 본인 또는 관리자 조회" on public.profiles
   for select using (id = auth.uid() or public.is_admin());
