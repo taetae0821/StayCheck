@@ -630,4 +630,27 @@ void main() {
     expect(find.text('앱 예약 불가'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+  testWidgets('관리자: 운영자 계정 + 버튼으로 새 계정 화면을 열고 만든다', (tester) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final s = AppState()..staff = 'admin';
+    final before = s.accounts.length;
+    await tester.pumpWidget(StayCheckApp(state: s, initialRoute: 'ad-acc'));
+    await tester.pumpAndSettle();
+    expect(find.text('계정 만들기'), findsNothing); // 목록 화면에는 입력 칸이 없다
+    await tester.tap(find.byIcon(Icons.add));
+    await tester.pumpAndSettle();
+    expect(find.text('새 운영자 계정', findRichText: true), findsOneWidget);
+    await tester.enterText(find.byType(TextField).at(0), '테스트');
+    await tester.enterText(find.byType(TextField).at(1), 'new@stay.check');
+    await tester.enterText(find.byType(TextField).at(2), 'abcd1234');
+    await tester.pump();
+    await tester.ensureVisible(find.text('계정 만들기'));
+    await tester.tap(find.text('계정 만들기'));
+    await tester.pumpAndSettle();
+    expect(s.accounts.length, before + 1);
+    expect(find.textContaining('new@stay.check 계정을 만들었어요'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

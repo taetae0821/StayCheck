@@ -230,24 +230,37 @@ class AdminHomeScreen extends StatelessWidget {
   }
 }
 
-class AdminAccountsScreen extends StatefulWidget {
+/// 관리자: 운영자 계정 목록. 위쪽 + 를 누르면 새 계정을 만든다.
+class AdminAccountsScreen extends StatelessWidget {
   const AdminAccountsScreen({super.key});
 
-  @override
-  State<AdminAccountsScreen> createState() => _AdminAccountsState();
-}
-
-class _AdminAccountsState extends State<AdminAccountsScreen> {
-  String name = '', email = '', stay = featuredName, pw = '', err = '', ok = '';
+  Future<void> _add(BuildContext context) async {
+    // 라우트가 Route<void> 라서 타입 없이 열고 결과만 확인한다.
+    final email = await Navigator.of(context).pushNamed('ad-acc-new');
+    if (email is! String || !context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('$email 계정을 만들었어요. 임시 비밀번호를 운영자에게 따로 전달해 주세요.')),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final s = context.s;
     final p = context.pal;
     return AppPage(
-      top: const TopBar('운영자 계정'),
+      top: TopBar(
+        '운영자 계정 ${s.accounts.length}명',
+        trailing: RoundBtn(
+          label: '새 운영자 계정',
+          icon: Icons.add,
+          border: true,
+          onTap: () => _add(context),
+        ),
+      ),
       bottom: const RoleTabs('a', 'ad-acc'),
       children: [
+        if (s.accounts.isEmpty)
+          const EmptyState('운영자 계정이 없어요', msg: '오른쪽 위 + 를 눌러 만들어 주세요.'),
         for (final a in s.accounts)
           CardBox(
             margin: const EdgeInsets.symmetric(vertical: 6),
@@ -295,7 +308,40 @@ class _AdminAccountsState extends State<AdminAccountsScreen> {
               ],
             ),
           ),
-        const H2('새 운영자 계정'),
+      ],
+    );
+  }
+}
+
+/// 관리자: 새 운영자 계정 만들기 (운영자 계정 화면의 + 에서 연다)
+class AdminNewOperatorScreen extends StatefulWidget {
+  const AdminNewOperatorScreen({super.key});
+
+  @override
+  State<AdminNewOperatorScreen> createState() => _AdminNewOperatorState();
+}
+
+class _AdminNewOperatorState extends State<AdminNewOperatorScreen> {
+  String name = '', email = '', stay = '', pw = '', err = '';
+  bool busy = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.s;
+    final p = context.pal;
+    // 아직 운영자가 없고 입실 가능·조건부로 확인된 숙소 (최대 20곳)
+    final options = stays
+        .where(
+          (x) => !s.operatedStays.contains(x.n) && (x.v == V.ok || x.v == V.co),
+        )
+        .map((x) => x.n)
+        .take(20)
+        .toList();
+    if (stay.isEmpty && options.isNotEmpty) stay = options.first;
+    return AppPage(
+      top: const TopBar('새 운영자 계정', back: 'ad-acc'),
+      bottom: const RoleTabs('a', 'ad-acc'),
+      children: [
         CardBox(
           margin: EdgeInsets.zero,
           child: Column(
@@ -317,18 +363,10 @@ class _AdminAccountsState extends State<AdminAccountsScreen> {
               Field(
                 '담당 숙소',
                 ChoiceGroup(
-                  // 아직 운영자가 없고 입실 가능·조건부로 확인된 숙소 (최대 20곳)
                   options: {
                     stay,
-                    ...stays
-                        .where(
-                          (x) =>
-                              !s.operatedStays.contains(x.n) &&
-                              (x.v == V.ok || x.v == V.co),
-                        )
-                        .map((x) => x.n)
-                        .take(20),
-                  }.toList(),
+                    ...options,
+                  }.where((x) => x.isNotEmpty).toList(),
                   isOn: (v) => stay == v,
                   onTap: (v) => setState(() => stay = v),
                 ),
@@ -352,24 +390,29 @@ class _AdminAccountsState extends State<AdminAccountsScreen> {
                 ),
               ),
               if (err.isNotEmpty) InfoBox.text(err, color: p.no),
-              if (ok.isNotEmpty) InfoBox.text(ok, color: p.ok),
               Btn(
-                '계정 추가',
-                onTap: () async {
-                  final e = await createOperator(s, name, email, stay, pw);
-                  if (!context.mounted) return;
-                  setState(() {
-                    err = e ?? '';
-                    ok = e == null
-                        ? '$email 계정을 만들었어요. 임시 비밀번호를 운영자에게 따로 전달해 주세요.'
-                        : '';
-                    if (e == null) {
-                      name = '';
-                      email = '';
-                      pw = '';
-                    }
-                  });
-                },
+                busy ? '만드는 중…' : '계정 만들기',
+                onTap: busy
+                    ? null
+                    : () async {
+                        setState(() => busy = true);
+                        final e = await createOperator(
+                          s,
+                          name,
+                          email,
+                          stay,
+                          pw,
+                        );
+                        if (!context.mounted) return;
+                        if (e == null) {
+                          Navigator.of(context).pop(email.trim());
+                        } else {
+                          setState(() {
+                            busy = false;
+                            err = e;
+                          });
+                        }
+                      },
               ),
             ],
           ),

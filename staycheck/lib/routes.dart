@@ -54,5 +54,6 @@ final Map<String, ScreenBuilder> routes = {
   // 관리자
   'ad-home': () => const AdminHomeScreen(),
   'ad-acc': () => const AdminAccountsScreen(),
+  'ad-acc-new': () => const AdminNewOperatorScreen(),
   // end
 };
