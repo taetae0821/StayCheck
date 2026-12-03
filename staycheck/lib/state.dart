@@ -472,10 +472,14 @@ class AppState extends ChangeNotifier {
 
   bool bookable(Stay s) => operatedStays.contains(s.n);
 
+  /// 학생 앱에 보이는 숙소: 우리 앱에 등록된 곳만 (운영자가 연결되거나 승인된 숙소).
+  /// 공공데이터 숙소는 운영자가 등록을 요청할 때 연결 대상으로만 쓴다.
+  List<Stay> get listed => stays.where(bookable).toList();
+
   /// 검색 조건(판정·지역·유형·1인 예산)에 맞는 숙소.
   List<Stay> get filtered {
     final budget = int.tryParse(bud.replaceAll(RegExp(r'\D'), ''));
-    return stays
+    return listed
         .where(
           (s) =>
               filter.contains(s.v) &&
@@ -489,7 +493,7 @@ class AppState extends ChangeNotifier {
   /// 숙소가 많은 읍·면·동 (검색 지역 칩)
   List<String> get dongs {
     final c = <String, int>{};
-    for (final s in stays) {
+    for (final s in listed) {
       c[s.dong] = (c[s.dong] ?? 0) + 1;
     }
     final l = c.keys.where((d) => d.isNotEmpty).toList()

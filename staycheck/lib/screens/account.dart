@@ -163,7 +163,7 @@ class _Profile extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.s;
     final u = s.users.firstWhere((u) => u.$2 == s.userEmail);
-    final favs = stays.where((x) => s.fav[x.id] == true).toList();
+    final favs = s.listed.where((x) => s.fav[x.id] == true).toList();
     return AppPage(
       top: const TopBar('내 정보'),
       bottom: const RoleTabs('u', 'login'),

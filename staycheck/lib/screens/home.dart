@@ -17,7 +17,7 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.s;
     final feat = stayByName(featuredName) ?? stays.first;
-    final all = stays
+    final all = s.listed
         .where((x) => x.id != feat.id && (s.cat == '전체' || x.type == s.cat))
         .toList();
     final others = all.take(8).toList();

@@ -20,7 +20,7 @@ class SearchScreen extends StatelessWidget {
       children: [
         const H1('어떤 숙소를\n찾으세요?'),
         Muted(
-          '강릉시 숙박업소 ${stays.length}곳 중에서 조건에 맞는 곳의 입실 판정을 보여 드려요.',
+          'StayCheck에 등록된 강릉 숙소 ${context.s.listed.length}곳 중에서 조건에 맞는 곳의 입실 판정을 보여 드려요.',
           size: 14,
         ),
         CardBox(

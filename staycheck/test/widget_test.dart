@@ -183,10 +183,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('숙소 검색하기'));
     await tester.pumpAndSettle();
-    expect(find.text('검색 결과 ${stays.length}곳'), findsOneWidget);
+    expect(find.text('검색 결과 ${s.listed.length}곳'), findsOneWidget);
     s.update(() => s.filter.remove(V.no));
     await tester.pumpAndSettle();
-    expect(find.text('검색 결과 ${stays.length}곳'), findsOneWidget);
+    expect(find.text('검색 결과 ${s.listed.length}곳'), findsOneWidget);
     s.update(() => s.filter = [V.ok]);
     await tester.pumpAndSettle();
     expect(find.text('조건에 맞는 숙소가 없어요'), findsOneWidget);
@@ -714,6 +714,16 @@ void main() {
     expect(s.pendingStayRequests, 0);
     expect(stayByName('솔바람펜션'), isNotNull);
     expect(tester.takeException(), isNull);
+    s.reset();
+  });
+  test('학생 앱에는 우리 앱에 등록된 숙소만 보이고, 승인되면 늘어난다', () async {
+    final s = AppState()..staff = 'admin';
+    expect(s.listed.length, demoOperators.length);
+    expect(s.listed.every(s.bookable), isTrue);
+    expect(stays.length, greaterThan(s.listed.length));
+    await s.reviewStayRequest(s.stayRequests.first, approve: true);
+    expect(s.listed.length, demoOperators.length + 1);
+    expect(s.listed.any((x) => x.n == '솔바람펜션'), isTrue);
     s.reset();
   });
 }
