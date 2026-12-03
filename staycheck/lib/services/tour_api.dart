@@ -14,8 +14,12 @@ class TourApi {
   static const _key = String.fromEnvironment('TOUR_API_KEY');
   static const base = 'https://apis.data.go.kr/B551011/KorService2';
 
-  /// 강원특별자치도(32) 강릉시(1)
+  /// 강원특별자치도(32) 강릉시(1): 예전 지역 코드. 이제 이걸로는 일부만 나온다.
   static const areaCode = '32', sigunguCode = '1';
+
+  /// 강원특별자치도(51) 강릉시(150): 법정동 코드. KorService2는 이 코드로 찾아야
+  /// 강릉 숙소가 다 나온다 (예전 코드 17곳 → 법정동 코드 198곳).
+  static const lDongRegnCd = '51', lDongSignguCd = '150';
 
   final String key;
   final http.Client client;
@@ -90,21 +94,28 @@ class TourApi {
     return [];
   }
 
-  /// 강릉시 숙박 목록 (searchStay2)
+  /// 강릉시 숙박 목록 (searchStay2). 법정동 코드로 찾고, 예전 지역 코드로만
+  /// 나오는 숙소가 있으면 합친다 (contentId 로 중복 제거).
   Future<List<TourStay>> searchStay({int rows = 500}) async {
-    final out = <TourStay>[];
-    for (var page = 1; page <= 4; page++) {
-      final items = await _get('searchStay2', {
-        'numOfRows': '$rows',
-        'pageNo': '$page',
-        'arrange': 'C',
-        'areaCode': areaCode,
-        'sigunguCode': sigunguCode,
-      });
-      out.addAll(items.map(TourStay.fromJson));
-      if (items.length < rows) break;
+    final out = <String, TourStay>{};
+    for (final region in [
+      {'lDongRegnCd': lDongRegnCd, 'lDongSignguCd': lDongSignguCd},
+      {'areaCode': areaCode, 'sigunguCode': sigunguCode},
+    ]) {
+      for (var page = 1; page <= 4; page++) {
+        final items = await _get('searchStay2', {
+          'numOfRows': '$rows',
+          'pageNo': '$page',
+          'arrange': 'C',
+          ...region,
+        });
+        for (final t in items.map(TourStay.fromJson)) {
+          out.putIfAbsent(t.contentId, () => t);
+        }
+        if (items.length < rows) break;
+      }
     }
-    return out;
+    return out.values.toList();
   }
 
   /// 숙소 사진 목록 (detailImage2)

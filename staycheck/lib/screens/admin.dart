@@ -71,6 +71,21 @@ class AdminHomeScreen extends StatelessWidget {
       for (final v in V.values) v: stays.where((x) => x.v == v).length,
     };
     final waiting = s.inquiries.where((x) => !x.answered).length;
+    // 운영자가 연결된 숙소: 관리자가 맡긴 숙소 + 운영자가 직접 등록한 숙소
+    final linked = {
+      for (final a in s.accounts)
+        if (a.stay.isNotEmpty) a.stay,
+      for (final x in stays)
+        if (x.source == 'operator') x.n,
+    }.where((n) => stayByName(n) != null).length;
+    final surveyed = stays
+        .where(
+          (x) => surveyPolicies.containsKey(x.n) && !policies.containsKey(x.n),
+        )
+        .length;
+    final opPolicy = stays.where((x) => policies.containsKey(x.n)).length;
+    final unchecked = stays.where((x) => x.policy == null).length;
+    final registered = stays.where((x) => x.source == 'operator').length;
     Widget stat(String label, String value) => Expanded(
       child: CardBox(
         margin: const EdgeInsets.symmetric(vertical: 4),
@@ -92,18 +107,60 @@ class AdminHomeScreen extends StatelessWidget {
       children: [
         Row(
           children: [
-            stat('등록 숙소', '${stays.length}곳'),
+            stat('영업 중 숙소', '${stays.length}곳'),
             const SizedBox(width: 8),
             stat('운영자 계정', '${s.accounts.length}명'),
           ],
         ),
-        Row(
-          children: [
-            stat('정책 등록 숙소', '${policies.length}곳'),
-            const SizedBox(width: 8),
-            stat('공공데이터 폐업', '${StayDb.closedCount}곳'),
-          ],
+        // 숙소 수와 운영자 수가 다른 이유: 숙소는 공공데이터 전체, 운영자는 앱에 가입한 곳만
+        const H2('운영자 연결 현황'),
+        CardBox(
+          margin: EdgeInsets.zero,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '운영자가 연결된 숙소 $linked곳 / ${stays.length}곳',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  Text(
+                    '${(linked * 100 / stays.length).toStringAsFixed(1)}%',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: linked / stays.length,
+                  minHeight: 8,
+                  color: p.ok,
+                  backgroundColor: p.bd,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Muted(
+                '숙소 목록은 강릉시 공공데이터(인허가) 전체라서, 앱에 가입한 운영자보다 훨씬 많아요. '
+                '운영자가 없는 숙소는 숙소 문의 조사나 공공데이터로만 판정해요.',
+                size: 12,
+              ),
+            ],
+          ),
         ),
+        const H2('정책은 어디서 왔나'),
+        KVTable([
+          ('운영자 저장', '$opPolicy곳'),
+          ('숙소 문의 조사', '$surveyed곳'),
+          ('정책 없음', '$unchecked곳 (추가 확인 필요)'),
+          ('앱에서 등록', '$registered곳'),
+          ('폐업 (목록 제외)', '${StayDb.closedCount}곳'),
+        ], keyWidth: 110),
+        const SizedBox(height: 8),
         Row(
           children: [
             stat('승인 대기', '${s.submitted && s.appr == 0 ? 1 : 0}건'),
