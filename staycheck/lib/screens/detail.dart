@@ -495,9 +495,13 @@ class _GalleryState extends State<_Gallery> {
       ...st.assetPhotos,
       ...(st.photos ?? [?st.image]),
     ];
-    // 실제 사진이 없으면 그 숙소에 나눠 준 AI 이미지들을 넘겨 본다
-    final ai = urls.isEmpty ? st.aiGallery : const <String>[];
-    final n = urls.isNotEmpty ? urls.length : (ai.isEmpty ? 1 : ai.length);
+    // 대표 사진(실제 사진 또는 AI 이미지) 뒤에 객실 사진을 붙여 넘겨 본다
+    final pages = [
+      ...(urls.isNotEmpty ? urls : [?st.aiPhoto]),
+      ...st.aiRooms,
+    ];
+    bool isAi(String u) => u == st.aiPhoto || st.aiRooms.contains(u);
+    final n = pages.isEmpty ? 1 : pages.length;
     return AspectRatio(
       aspectRatio: 4 / 3,
       child: Stack(
@@ -506,11 +510,16 @@ class _GalleryState extends State<_Gallery> {
             controller: c,
             itemCount: n,
             onPageChanged: (v) => setState(() => i = v),
-            itemBuilder: (_, k) => urls.isNotEmpty
-                ? StayPhoto(st, url: urls[k], k: k % 3)
-                : ai.isNotEmpty
-                ? AiImage(ai[k], label: '${st.n} 예시 이미지 ${k + 1}')
-                : StayPhoto(st, k: k),
+            itemBuilder: (_, k) => pages.isEmpty
+                ? StayPhoto(st, k: k)
+                : isAi(pages[k])
+                ? AiImage(
+                    pages[k],
+                    label: st.aiRooms.contains(pages[k])
+                        ? '${st.n} 객실 예시 이미지'
+                        : '${st.n} 예시 이미지',
+                  )
+                : StayPhoto(st, url: pages[k], k: k % 3),
           ),
           Positioned(
             left: 14,
@@ -540,7 +549,9 @@ class _GalleryState extends State<_Gallery> {
               ),
             ),
           ),
-          if (urls.isNotEmpty && !urls[i].startsWith('assets/'))
+          if (pages.isNotEmpty &&
+              i < pages.length &&
+              !pages[i].startsWith('assets/'))
             Positioned(
               left: 14,
               bottom: 32,

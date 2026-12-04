@@ -218,7 +218,7 @@ List<String> roomPhotosFor(String type) {
 
 /// 객실 썸네일: 그 숙소에 나눠 준 객실 사진에서 객실 순서대로 고른다.
 String? roomAiPhoto(Stay s, int room) {
-  final rooms = s.aiGallery.skip(1).toList();
+  final rooms = s.aiRooms;
   if (rooms.isNotEmpty) return rooms[room % rooms.length];
   final l = aiPools['객실'];
   if (l == null || l.isEmpty) return null;
@@ -299,8 +299,11 @@ class Stay {
   /// AI 이미지를 나눠 준 순서 (객실 썸네일을 숙소마다 다르게 고를 때 쓴다)
   int aiRank = 0;
 
-  /// 상세 화면에 넘겨 볼 AI 이미지: [aiPhoto] + 객실 사진 2장
-  List<String> aiGallery = const [];
+  /// 객실 사진 2장 (assets/photos/rooms/). 상세 화면 갤러리와 객실 선택 썸네일에 쓴다.
+  List<String> aiRooms = const [];
+
+  /// 상세 화면에 넘겨 볼 AI 이미지: 대표 사진 + 객실 사진
+  List<String> get aiGallery => [?aiPhoto, ...aiRooms];
 
   int get roomCount => western + korean;
 
@@ -554,11 +557,12 @@ class StayDb {
     ];
     final used = <String, int>{};
     final recent = <String>[];
-    String? pick(List<String> pool, Set<String> mine) {
+    // fresh: 앞 숙소들이 쓴 사진은 고르지 않는다 (없으면 null)
+    String? pick(List<String> pool, Set<String> mine, {bool fresh = false}) {
       String? best;
       var bestScore = 1 << 30;
       for (final p in pool) {
-        if (mine.contains(p)) continue;
+        if (mine.contains(p) || (fresh && recent.contains(p))) continue;
         final score = (recent.contains(p) ? 1 << 20 : 0) + (used[p] ?? 0);
         if (score < bestScore) {
           bestScore = score;
@@ -579,22 +583,23 @@ class StayDb {
       final mine = <String>{};
       s.aiPhoto = pick(pool, mine);
       if (s.aiPhoto == null) {
-        s.aiGallery = const [];
+        s.aiRooms = const [];
         continue;
       }
       // 객실 사진 2장 더 (앞 숙소들과 안 겹치게): rooms/ 폴더 사진을 먼저 쓰고,
       // 모자라면 types/ 의 객실 사진·같은 유형 사진으로 채운다
       final ownRooms = roomPhotosFor(s.type);
       final more = {...rooms, ...pool}.toList();
+      // 같은 유형 방 사진 → 아무 방 사진 순으로 '아직 안 쓴' 것을 먼저 고른다
       final extra = [
         for (var k = 0; k < 2; k++)
-          ?(ownRooms.isEmpty
+          ?(roomPhotos.isEmpty
               ? pick(more, mine)
-              : pick(ownRooms, mine) ??
-                    pick(roomPhotos, mine) ??
-                    pick(more, mine)),
+              : pick(ownRooms, mine, fresh: true) ??
+                    pick(roomPhotos, mine, fresh: true) ??
+                    pick(roomPhotos, mine)),
       ];
-      s.aiGallery = [s.aiPhoto!, ...extra];
+      s.aiRooms = extra;
       recent.addAll(s.aiGallery);
       // 학생 앱에 보이는 숙소끼리는 한 번 쓴 사진을 다시 쓰지 않도록 넓게 기억한다
       while (recent.length > (first(s) ? 48 : 18)) {
