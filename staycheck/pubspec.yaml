@@ -74,6 +74,8 @@ flutter:
     - assets/photos/bathrooms/
     # 로고
     - assets/images/logo.svg
+    # 빈 화면 캐릭터 (assets/images/mascot.png)
+    - assets/images/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

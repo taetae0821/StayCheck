@@ -859,7 +859,7 @@ class EmptyState extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Center(child: Mascot()),
+        const Center(child: Mascot(size: 120)),
         const SizedBox(height: 8),
         H1(title, align: TextAlign.center),
         if (msg != null) Muted(msg!, align: TextAlign.center),

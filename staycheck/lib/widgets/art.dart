@@ -273,8 +273,16 @@ class Mascot extends StatelessWidget {
   const Mascot({super.key, this.size = 64});
 
   @override
+  /// assets/images/mascot.png 캐릭터 그림. 파일이 없으면 예전 그림으로 그린다.
   Widget build(BuildContext context) => ExcludeSemantics(
-    child: CustomPaint(size: Size.square(size), painter: _MascotPainter()),
+    child: Image.asset(
+      'assets/images/mascot.png',
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      errorBuilder: (_, _, _) =>
+          CustomPaint(size: Size.square(size), painter: _MascotPainter()),
+    ),
   );
 }
 
