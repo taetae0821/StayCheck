@@ -34,12 +34,7 @@ class HomeScreen extends StatelessWidget {
           children: [
             Logo(),
             Spacer(),
-            RoundBtn(
-              label: '알림',
-              icon: Icons.notifications_none,
-              border: true,
-              size: 40,
-            ),
+            RoundBtn(label: '알림', icon: Icons.notifications_none, size: 40),
           ],
         ),
       ),
@@ -280,11 +275,11 @@ class _SearchBar extends StatelessWidget {
       button: true,
       label: text,
       excludeSemantics: true,
+      // 테두리 없이 옅은 회색 면으로 검색창을 구분한다.
       child: Material(
-        color: p.card,
+        color: p.mu.withValues(alpha: .08),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(_rSearch),
-          side: BorderSide(color: p.mu.withValues(alpha: .25)),
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(_rSearch),

@@ -926,9 +926,16 @@ class RoleTabs extends StatelessWidget {
     // 모든 역할이 같은 탭 스타일: 선택 탭은 채운 아이콘 + 진한 글자.
     // (calm 값은 예전 호출과 맞추려고 남겨 둔다.)
     return Container(
+      // 윗선 없이 아주 옅은 그림자로만 본문과 나눈다.
       decoration: BoxDecoration(
         color: p.card,
-        border: Border(top: BorderSide(color: p.bd.withValues(alpha: .7))),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: p.dark ? .3 : .04),
+            blurRadius: 12,
+            offset: const Offset(0, -2),
+          ),
+        ],
       ),
       padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
       child: SafeArea(

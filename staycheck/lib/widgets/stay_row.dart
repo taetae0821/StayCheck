@@ -32,11 +32,9 @@ class StayRow extends StatelessWidget {
           s.update(() => s.cur = stay.id);
           go(context, 'detail');
         },
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: p.bd)),
-          ),
+        // 줄 사이는 구분선 없이 여백으로만 나눈다.
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
