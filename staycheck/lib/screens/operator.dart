@@ -47,7 +47,11 @@ extension OpX on AppState {
   String get opStay =>
       opCur ?? opStays.firstOrNull?.n ?? opAccount?.stay ?? featuredName;
 
-  bool get hasRequestForOp => submitted && opStayNames.contains(stay.n);
+  /// 내 숙소의 요청. 운영자가 없는 시연용 제휴 숙소의 요청은 어느 운영자든 처리한다.
+  bool get hasRequestForOp =>
+      submitted &&
+      (opStayNames.contains(stay.n) ||
+          (demoPartner(stay) && !operatedStays.contains(stay.n)));
   int get pendingRequests => hasRequestForOp && appr == 0 ? 1 : 0;
 
   /// 내 숙소 전체의 답변 대기 문의 (숙소 이름을 주면 그 숙소만)

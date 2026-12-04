@@ -480,6 +480,20 @@ void main() {
       expect(s.price, won(s.room.price * 2));
     });
 
+    test('시연: 조사한 숙소는 제휴 숙소로 학생 앱에 보이고 운영자가 없어도 승인된다', () {
+      final s = AppState();
+      // 운영자 12곳 + 조사 숙소 (겹치는 곳은 한 번만)
+      expect(s.listed.length, greaterThan(250));
+      final partner = s.listed.firstWhere(
+        (x) => s.demoPartner(x) && !s.operatedStays.contains(x.n),
+      );
+      expect(s.bookable(partner), isTrue);
+      // 운영자가 없는 제휴 숙소 요청은 어느 운영자 화면에서든 승인할 수 있다
+      s.cur = partner.id;
+      s.submitted = true;
+      expect(s.hasRequestForOp, isTrue);
+    });
+
     test('운영자가 저장한 정책이 조사 결과보다 우선한다', () {
       final s = AppState();
       s.staff = 'gyeongpo@mail.com';
