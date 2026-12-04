@@ -267,82 +267,19 @@ class _RoomPainter extends CustomPainter {
   bool shouldRepaint(_RoomPainter o) => o.t != t || o.k != k || o.pal != pal;
 }
 
-/// 목업의 마스코트(bear) 일러스트.
+/// 빈 화면 캐릭터 (assets/images/mascot.png)
 class Mascot extends StatelessWidget {
   final double size;
   const Mascot({super.key, this.size = 64});
 
   @override
-  /// assets/images/mascot.png 캐릭터 그림. 파일이 없으면 예전 그림으로 그린다.
   Widget build(BuildContext context) => ExcludeSemantics(
     child: Image.asset(
       'assets/images/mascot.png',
       width: size,
       height: size,
       fit: BoxFit.contain,
-      errorBuilder: (_, _, _) =>
-          CustomPaint(size: Size.square(size), painter: _MascotPainter()),
     ),
   );
 }
 
-class _MascotPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.scale(size.width / 80);
-    const dk = Color(0xFF0F3D3A), gold = Color(0xFFE8B84A);
-    final s = _Svg(canvas);
-    canvas.drawPath(
-      Path()
-        ..moveTo(17, 78)
-        ..cubicTo(17, 65, 27, 59, 40, 59)
-        ..cubicTo(53, 59, 63, 65, 63, 78)
-        ..close(),
-      Paint()..color = dk,
-    );
-    s.circle(33, 68, 1.8, gold);
-    s.circle(47, 68, 1.8, gold);
-    s.poly(const [
-      Offset(22, 28),
-      Offset(14, 18),
-      Offset(26, 20),
-    ], const Color(0xFF2FA86B));
-    s.poly(const [
-      Offset(58, 28),
-      Offset(66, 18),
-      Offset(54, 20),
-    ], const Color(0xFF2FA86B));
-    canvas.drawOval(
-      Rect.fromCenter(center: const Offset(40, 42), width: 42, height: 36),
-      Paint()..color = const Color(0xFF4CC98A),
-    );
-    canvas.drawOval(
-      Rect.fromCenter(center: const Offset(40, 50), width: 22, height: 15),
-      Paint()..color = const Color(0xFF9BE8BD),
-    );
-    s.circle(36, 49, 1.2, dk);
-    s.circle(44, 49, 1.2, dk);
-    s.circle(30, 40, 3, dk);
-    s.circle(50, 40, 3, dk);
-    s.circle(31, 39, 1, Colors.white);
-    s.circle(51, 39, 1, Colors.white);
-    s.circle(24, 47, 3, const Color(0xFFFF9FB0), .7);
-    s.circle(56, 47, 3, const Color(0xFFFF9FB0), .7);
-    canvas.drawPath(
-      Path()
-        ..moveTo(34, 54)
-        ..quadraticBezierTo(40, 58, 46, 54),
-      Paint()
-        ..color = dk
-        ..strokeWidth = 1.6
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round,
-    );
-    s.rect(22, 10, 36, 16, dk, 5);
-    s.rect(22, 21, 36, 3, gold);
-    s.circle(40, 9, 3, gold);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
