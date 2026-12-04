@@ -495,12 +495,14 @@ class _GalleryState extends State<_Gallery> {
       ...st.assetPhotos,
       ...(st.photos ?? [?st.image]),
     ];
-    // 대표 사진(실제 사진 또는 AI 이미지) 뒤에 객실 사진을 붙여 넘겨 본다
+    // 대표 사진(실제 사진 또는 AI 이미지) 뒤에 객실 사진, 마지막에 욕실 사진
     final pages = [
       ...(urls.isNotEmpty ? urls : [?st.aiPhoto]),
       ...st.aiRooms,
+      ?st.aiBath,
     ];
-    bool isAi(String u) => u == st.aiPhoto || st.aiRooms.contains(u);
+    bool isAi(String u) =>
+        u == st.aiPhoto || u == st.aiBath || st.aiRooms.contains(u);
     final n = pages.isEmpty ? 1 : pages.length;
     return AspectRatio(
       aspectRatio: 4 / 3,
@@ -517,6 +519,8 @@ class _GalleryState extends State<_Gallery> {
                     pages[k],
                     label: st.aiRooms.contains(pages[k])
                         ? '${st.n} 객실 예시 이미지'
+                        : pages[k] == st.aiBath
+                        ? '${st.n} 욕실 예시 이미지'
                         : '${st.n} 예시 이미지',
                   )
                 : StayPhoto(st, url: pages[k], k: k % 3),

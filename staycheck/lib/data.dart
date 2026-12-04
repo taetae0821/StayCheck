@@ -200,6 +200,9 @@ final Map<String, List<String>> aiPools = {};
 /// assets/photos/rooms/ 의 객실(방) 사진
 final List<String> roomPhotos = [];
 
+/// assets/photos/bathrooms/ 의 욕실(화장실) 사진: 숙소마다 1장
+final List<String> bathPhotos = [];
+
 /// 숙소 유형에 맞는 객실 사진: 이름이 유형 말로 시작하는 사진, 없으면 전부.
 List<String> roomPhotosFor(String type) {
   const extra = {
@@ -302,8 +305,11 @@ class Stay {
   /// 객실 사진 2장 (assets/photos/rooms/). 상세 화면 갤러리와 객실 선택 썸네일에 쓴다.
   List<String> aiRooms = const [];
 
-  /// 상세 화면에 넘겨 볼 AI 이미지: 대표 사진 + 객실 사진
-  List<String> get aiGallery => [?aiPhoto, ...aiRooms];
+  /// 욕실 사진 1장 (assets/photos/bathrooms/). 상세 화면 갤러리 마지막 장.
+  String? aiBath;
+
+  /// 상세 화면에 넘겨 볼 AI 이미지: 대표 사진 + 객실 사진 + 욕실 사진
+  List<String> get aiGallery => [?aiPhoto, ...aiRooms, ?aiBath];
 
   int get roomCount => western + korean;
 
@@ -540,6 +546,10 @@ class StayDb {
       roomPhotos
         ..clear()
         ..addAll(files.where((f) => f.startsWith('assets/photos/rooms/')));
+      // 욕실 사진 폴더: 숙소마다 1장씩
+      bathPhotos
+        ..clear()
+        ..addAll(files.where((f) => f.startsWith('assets/photos/bathrooms/')));
     } catch (_) {}
     assignAiPhotos();
   }
@@ -584,6 +594,7 @@ class StayDb {
       s.aiPhoto = pick(pool, mine);
       if (s.aiPhoto == null) {
         s.aiRooms = const [];
+        s.aiBath = null;
         continue;
       }
       // 객실 사진 2장 더 (앞 숙소들과 안 겹치게): rooms/ 폴더 사진을 먼저 쓰고,
@@ -600,9 +611,11 @@ class StayDb {
                     pick(roomPhotos, mine)),
       ];
       s.aiRooms = extra;
+      // 욕실 1장: 앞 숙소들이 안 쓴 것 먼저, 다 썼으면 덜 쓴 것
+      s.aiBath = pick(bathPhotos, mine, fresh: true) ?? pick(bathPhotos, mine);
       recent.addAll(s.aiGallery);
       // 학생 앱에 보이는 숙소끼리는 한 번 쓴 사진을 다시 쓰지 않도록 넓게 기억한다
-      while (recent.length > (first(s) ? 48 : 18)) {
+      while (recent.length > (first(s) ? 60 : 24)) {
         recent.removeAt(0);
       }
     }

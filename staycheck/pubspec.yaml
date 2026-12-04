@@ -70,6 +70,8 @@ flutter:
     - assets/photos/types/
     # 객실(방) 사진: 숙소 상세의 객실 사진·객실 선택 썸네일
     - assets/photos/rooms/
+    # 욕실(화장실) 사진: 숙소마다 1장, 상세 갤러리 마지막 장
+    - assets/photos/bathrooms/
     # 로고
     - assets/images/logo.svg
 
