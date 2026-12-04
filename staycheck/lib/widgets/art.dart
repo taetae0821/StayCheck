@@ -282,4 +282,3 @@ class Mascot extends StatelessWidget {
     ),
   );
 }
-

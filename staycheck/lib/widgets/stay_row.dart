@@ -91,29 +91,7 @@ class StayRow extends StatelessWidget {
                           child: Wrap(
                             spacing: 4,
                             runSpacing: 4,
-                            children: [
-                              // 운영자가 연결된 숙소만 앱으로 예약할 수 있다
-                              if (s.bookable(stay))
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 1,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: p.ok.withValues(alpha: .12),
-                                    borderRadius: BorderRadius.circular(5),
-                                  ),
-                                  child: Text(
-                                    '앱 예약',
-                                    style: TextStyle(
-                                      fontSize: 10.5,
-                                      color: p.ok,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                              for (final t in tags) _Tag(t),
-                            ],
+                            children: [for (final t in tags) _Tag(t)],
                           ),
                         ),
                         const SizedBox(width: 8),

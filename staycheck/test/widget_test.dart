@@ -203,7 +203,9 @@ void main() {
     await tester.tap(find.text('경포비치호텔').first);
     await tester.pumpAndSettle();
     expect(find.text('객실 선택'), findsOneWidget);
-    expect(s.canBook, isFalse); // 공공데이터 그대로는 추가 확인 필요
+    // 정책을 아직 모르는 숙소(추가 확인 필요)도 요청은 보낼 수 있다
+    expect(s.stay.v, V.pe);
+    expect(s.canBook, isTrue);
     s.staff = 'gyeongpo@mail.com';
     expect(savePolicy(s), isNull);
     await tester.pumpAndSettle();
@@ -480,20 +482,6 @@ void main() {
       expect(s.price, won(s.room.price * 2));
     });
 
-    test('시연: 조사한 숙소는 제휴 숙소로 학생 앱에 보이고 운영자가 없어도 승인된다', () {
-      final s = AppState();
-      // 운영자 12곳 + 조사 숙소 (겹치는 곳은 한 번만)
-      expect(s.listed.length, greaterThan(250));
-      final partner = s.listed.firstWhere(
-        (x) => s.demoPartner(x) && !s.operatedStays.contains(x.n),
-      );
-      expect(s.bookable(partner), isTrue);
-      // 운영자가 없는 제휴 숙소 요청은 어느 운영자 화면에서든 승인할 수 있다
-      s.cur = partner.id;
-      s.submitted = true;
-      expect(s.hasRequestForOp, isTrue);
-    });
-
     test('운영자가 저장한 정책이 조사 결과보다 우선한다', () {
       final s = AppState();
       s.staff = 'gyeongpo@mail.com';
@@ -578,7 +566,7 @@ void main() {
     expect(s.pendingStayRequests, waiting0);
     final st = stayByName('바다향기펜션')!;
     expect(st.type, '펜션');
-    expect(s.bookable(st), isTrue);
+    expect(s.listed.contains(st), isTrue);
     s.staff = 'gyeongpo@mail.com';
     expect(s.opStayNames, ['경포비치호텔', '바다향기펜션']);
     // 공공데이터에 이미 있는 숙소는 새로 만들지 않고 연결 요청, 반려하면 사유가 남는다
@@ -674,22 +662,28 @@ void main() {
     expect(find.text(featuredName), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
-  testWidgets('운영자가 없는 숙소는 앱으로 예약할 수 없다', (tester) async {
+  testWidgets('운영자가 없는 숙소도 앱으로 예약하고, 청소년 불가 숙소만 막힌다', (tester) async {
     tester.view.physicalSize = const Size(1170, 2532);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     final s = AppState();
-    final no = stays.firstWhere((x) => !s.bookable(x));
-    expect(s.bookable(stayByName(featuredName)!), isTrue);
-    expect(s.operatedStays.length, demoOperators.length);
-    s.cur = no.id;
-    expect(s.canBook, isFalse);
+    final free = stays.firstWhere((x) => !s.hasOperator(x) && x.v != V.no);
+    s.cur = free.id;
+    expect(s.canBook, isTrue);
+    // 운영자가 없는 숙소 요청은 운영팀(시연: 아무 운영자 계정)이 승인한다
+    s.submitted = true;
+    s.staff = 'gyeongpo@mail.com';
+    expect(s.hasRequestForOp, isTrue);
+    s.submitted = false;
     await tester.pumpWidget(StayCheckApp(state: s, initialRoute: 'detail'));
     await tester.pumpAndSettle();
-    // 안내 문구 없이 동의서 버튼만 비활성화된다
-    expect(find.text('이 숙소는 저희 앱으로 예약할 수 없습니다'), findsNothing);
     expect(find.text('동의서 링크 만들기'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    final no = stays.where((x) => x.v == V.no).firstOrNull;
+    if (no != null) {
+      s.cur = no.id;
+      expect(s.canBook, isFalse);
+    }
   });
   testWidgets('관리자: 운영자 계정 + 버튼으로 새 계정 화면을 열고 만든다', (tester) async {
     tester.view.physicalSize = const Size(1170, 2532);
@@ -734,24 +728,27 @@ void main() {
     expect(tester.takeException(), isNull);
     s.reset();
   });
-  test('학생 앱에는 우리 앱에 등록된 숙소만 보이고, 승인되면 늘어난다', () async {
+  test('학생 앱에는 모든 숙소가 보이고, 새 숙소를 승인하면 늘어난다', () async {
     final s = AppState()..staff = 'admin';
-    expect(s.listed.length, demoOperators.length);
-    expect(s.listed.every(s.bookable), isTrue);
-    expect(stays.length, greaterThan(s.listed.length));
+    final before = s.listed.length;
+    expect(before, stays.length);
+    expect(before, greaterThan(demoOperators.length));
     await s.reviewStayRequest(s.stayRequests.first, approve: true);
-    expect(s.listed.length, demoOperators.length + 1);
+    expect(s.listed.length, before + 1);
     expect(s.listed.any((x) => x.n == '솔바람펜션'), isTrue);
     s.reset();
   });
-  test('학생 앱에 보이는 숙소끼리는 AI 사진이 겹치지 않고, 숙소마다 대표+방 2장+욕실 1장', () {
+  test('운영자 숙소끼리는 AI 사진이 겹치지 않고, 숙소마다 대표+방 2장+욕실 1장', () {
     final s = AppState();
+    // 사진이 모자라 모든 숙소가 다를 수는 없으니, 먼저 나눠 받는 운영자 숙소끼리 본다
+    final ops = s.listed.where(s.hasOperator).toList();
+    expect(ops.length, demoOperators.length);
     // 대표 사진은 서로 다르고, 방 사진은 rooms/ 사진을 다 쓰기 전에는 겹치지 않는다
-    final mains = [for (final x in s.listed) x.aiPhoto];
-    final rooms = [for (final x in s.listed) ...x.aiRooms];
-    expect(s.listed.every((x) => x.aiGallery.length == 4), isTrue);
+    final mains = [for (final x in ops) x.aiPhoto];
+    final rooms = [for (final x in ops) ...x.aiRooms];
+    expect(ops.every((x) => x.aiGallery.length == 4), isTrue);
     // 욕실 사진은 숙소마다 1장, bathrooms/ 사진을 다 쓰기 전에는 겹치지 않는다
-    final baths = [for (final x in s.listed) x.aiBath];
+    final baths = [for (final x in ops) x.aiBath];
     expect(baths.toSet().length, bathPhotos.length.clamp(0, baths.length));
     expect(mains.toSet().length, mains.length);
     final enough = roomPhotos.length >= rooms.length;

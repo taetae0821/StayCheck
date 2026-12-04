@@ -449,10 +449,10 @@ class AppState extends ChangeNotifier {
   /// 1박 요금: 객실 요금 × 필요한 객실 수
   String get price => won(room.price * (roomsNeeded ?? 1));
 
-  bool get canBook =>
-      bookable(stay) &&
-      (stay.v == V.ok || stay.v == V.co) &&
-      roomsNeeded != null;
+  /// 앱으로 예약 요청을 보낼 수 있는지: 모든 숙소를 앱으로 예약한다 (트립닷컴처럼).
+  /// 청소년 투숙 불가 숙소와 인원이 맞는 객실이 없을 때만 막는다.
+  /// 정책을 아직 모르는 숙소도 요청할 수 있고, 승인 단계에서 숙소 정책을 확인한다.
+  bool get canBook => stay.v != V.no && roomsNeeded != null;
 
   /// DB 모드: 운영자가 연결된 숙소 이름 (DB의 operated_stays 함수가 알려 준다)
   late Set<String> operated;
@@ -470,15 +470,12 @@ class AppState extends ChangeNotifier {
     ],
   };
 
-  /// 시연용 제휴 숙소(가데이터): 숙소데이터 조사로 청소년 정책을 확인한 곳.
-  /// 운영자 계정은 없지만 앱에 등록된 숙소처럼 보여 주고 예약도 받는다.
-  bool demoPartner(Stay s) => surveyPolicies.containsKey(s.n);
+  /// 운영자 계정이 연결된 숙소인지. 연결이 없으면 예약 승인은 앱 운영팀이 대신 한다
+  /// (시연: 운영자 계정 아무거나로 처리).
+  bool hasOperator(Stay s) => operatedStays.contains(s.n);
 
-  bool bookable(Stay s) => operatedStays.contains(s.n) || demoPartner(s);
-
-  /// 학생 앱에 보이는 숙소: 우리 앱에 등록된 곳 (운영자가 연결되거나 승인된 숙소)
-  /// + 시연용 제휴 숙소. 나머지 공공데이터 숙소는 운영자 등록 요청의 연결 대상으로만 쓴다.
-  List<Stay> get listed => stays.where(bookable).toList();
+  /// 학생 앱에 보이는 숙소: 영업 중인 모든 숙소 (공공데이터 + 운영자가 등록해 승인된 숙소).
+  List<Stay> get listed => stays;
 
   /// 검색 조건(판정·지역·유형·1인 예산)에 맞는 숙소.
   List<Stay> get filtered {
