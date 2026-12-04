@@ -178,11 +178,11 @@ const aiPoolPrefixes = <String, List<String>>{
   '기타': [
     'apartment_hotel', 'motel_building', 'other_room', 'room_double',
     'double_room', 'ocean_view_room', 'ocean_suite', 'ocean_lounge',
-    'guest_suite', 'wooden_suite', 'hanok', 'wood_cabin', '기타', //
+    'guest_suite', 'wooden_suite', 'hanok', 'wood_cabin', 'glamping', '기타', //
   ],
   '펜션': [
     'pension', 'garden_pension', 'wood_cabin', 'wooden_suite', 'hanok',
-    '펜션', //
+    'glamping', '펜션', //
   ],
   '게스트하우스': ['guesthouse', 'hanok', 'guest_suite', '게스트하우스'],
   '풀빌라': ['pool_villa', 'indoor_pool', '풀빌라'],
