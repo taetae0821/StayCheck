@@ -31,23 +31,25 @@ class Pal {
   static const light = Pal(
     dark: false,
     page: Color(0xFFFFFFFF),
-    bg: Color(0xFFF6F8EF),
+    // 밝은 뉴트럴 배경 + 흰 카드. 올리브 기가 돌던 배경을 깨끗한 회백색으로.
+    bg: Color(0xFFF7F8F7),
     card: Color(0xFFFFFFFF),
-    tx: Color(0xFF151C1B),
-    mu: Color(0xFF5A6661),
-    bd: Color(0xFFE3EADA),
+    tx: Color(0xFF14181A),
+    mu: Color(0xFF5E6866),
+    bd: Color(0xFFE9ECEA),
     pr: Color(0xFF1E2B2A),
     onpr: Color(0xFFFFFFFF),
-    ac: Color(0xFFC9E68B),
-    ok: Color(0xFF2F7D3E),
+    ac: Color(0xFFC6E584),
+    ok: Color(0xFF2E7D46),
     co: Color(0xFFB45309),
-    pe: Color(0xFF475569),
-    no: Color(0xFFB91C1C),
-    grad0: Color(0xFFF4F7EA),
-    grad1: Color(0xFFF8FAF4),
-    disBg: Color(0xFFDDE4D5),
-    disFg: Color(0xFF56625B),
-    disBd: Color(0xFFCFD8C6),
+    pe: Color(0xFF526070),
+    no: Color(0xFFC02626),
+    // 그라디언트는 배경과 같은 색으로 두어 평평하게 보이게 한다.
+    grad0: Color(0xFFF7F8F7),
+    grad1: Color(0xFFF7F8F7),
+    disBg: Color(0xFFEDEFEE),
+    disFg: Color(0xFF8A9390),
+    disBd: Color(0xFFEDEFEE),
   );
 
   static const night = Pal(
@@ -111,20 +113,21 @@ ThemeData buildTheme(Brightness b) {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: p.bg,
+      fillColor: p.card,
       isDense: true,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: p.bd),
       ),
+      // 입력칸은 테두리가 있어야 눌러 쓸 곳인 줄 안다: 카드 선보다 조금 진하게.
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: p.bd),
+        borderSide: BorderSide(color: p.mu.withValues(alpha: .22)),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: p.pr, width: 2),
+        borderSide: BorderSide(color: p.pr, width: 1.5),
       ),
     ),
   );

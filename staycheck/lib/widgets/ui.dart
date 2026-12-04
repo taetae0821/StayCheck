@@ -153,8 +153,7 @@ class RoundBtn extends StatelessWidget {
         shape: CircleBorder(
           side: border ? BorderSide(color: p.bd) : BorderSide.none,
         ),
-        elevation: border ? 0 : 1,
-        shadowColor: Colors.black26,
+        elevation: 0,
         child: InkWell(
           customBorder: const CircleBorder(),
           onTap: onTap,
@@ -188,11 +187,8 @@ class SquareBtn extends StatelessWidget {
       button: true,
       label: label,
       child: Material(
-        color: p.card,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: p.bd),
-        ),
+        color: p.mu.withValues(alpha: .08),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
           onTap: onTap,
@@ -231,22 +227,24 @@ class Btn extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.pal;
     final dis = onTap == null;
-    final bg = dis ? p.disBg : (secondary ? p.card : p.ac);
+    // 주 버튼만 브랜드색, 보조 버튼은 테두리 없는 옅은 회색 면.
+    final bg = dis ? p.disBg : (secondary ? p.mu.withValues(alpha: .08) : p.ac);
     final fg = dis ? p.disFg : (secondary ? p.tx : deep);
-    final bd = dis ? p.disBd : (secondary ? p.bd : Colors.transparent);
     final text = Text(
       label,
       textAlign: TextAlign.center,
-      style: TextStyle(color: fg, fontWeight: FontWeight.w800, fontSize: 15),
+      style: TextStyle(
+        color: fg,
+        fontWeight: secondary ? FontWeight.w700 : FontWeight.w800,
+        fontSize: 15,
+        letterSpacing: -.2,
+      ),
     );
     return Padding(
       padding: margin,
       child: Material(
         color: bg,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: bd, width: secondary && !dis ? 1.2 : 1),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
           onTap: onTap,
@@ -310,9 +308,15 @@ class FixBar extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: p.card,
-        border: Border(top: BorderSide(color: p.bd)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: p.dark ? .3 : .04),
+            blurRadius: 12,
+            offset: const Offset(0, -2),
+          ),
+        ],
       ),
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
       child: SafeArea(top: false, child: Row(children: children)),
     );
   }
@@ -326,14 +330,19 @@ class Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
     decoration: BoxDecoration(
-      color: color.withValues(alpha: .14),
+      color: color.withValues(alpha: .1),
       borderRadius: BorderRadius.circular(999),
     ),
     child: Text(
       text,
-      style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700),
+      style: TextStyle(
+        color: color,
+        fontSize: 12,
+        height: 1.2,
+        fontWeight: FontWeight.w700,
+      ),
     ),
   );
 }
@@ -359,9 +368,9 @@ class CardBox extends StatelessWidget {
     super.key,
     required this.child,
     this.onTap,
-    this.margin = const EdgeInsets.symmetric(vertical: 12),
-    this.padding = const EdgeInsets.all(16),
-    this.radius = 18,
+    this.margin = const EdgeInsets.symmetric(vertical: 8),
+    this.padding = const EdgeInsets.all(20),
+    this.radius = 16,
     this.borderColor,
   });
 
@@ -374,10 +383,10 @@ class CardBox extends StatelessWidget {
         color: p.card,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radius),
-          side: BorderSide(
-            color: borderColor ?? p.bd,
-            width: borderColor == null ? 1 : 2,
-          ),
+          // 흰 카드와 회백색 배경의 대비만으로 구분한다. 강조할 때만 테두리.
+          side: borderColor == null
+              ? BorderSide.none
+              : BorderSide(color: borderColor!, width: 1.5),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -402,14 +411,14 @@ class InfoBox extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = color ?? context.pal.tx;
     return Container(
-      margin: const EdgeInsets.symmetric(vertical: 12),
-      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+      margin: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: c.withValues(alpha: .12),
+        color: c.withValues(alpha: .07),
         borderRadius: BorderRadius.circular(12),
       ),
       child: DefaultTextStyle.merge(
-        style: TextStyle(color: c, fontSize: 13, height: 1.55),
+        style: TextStyle(color: c, fontSize: 13.5, height: 1.55),
         child: child,
       ),
     );
@@ -425,8 +434,8 @@ class DarkNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.symmetric(vertical: 12),
-    padding: const EdgeInsets.all(14),
+    margin: const EdgeInsets.symmetric(vertical: 8),
+    padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
       color: deep,
       borderRadius: BorderRadius.circular(16),
@@ -467,9 +476,9 @@ class H1 extends StatelessWidget {
       textAlign: align,
       style: const TextStyle(
         fontSize: 26,
-        height: 1.25,
-        fontWeight: FontWeight.w900,
-        letterSpacing: -.9,
+        height: 1.3,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -.8,
       ),
     ),
   );
@@ -481,14 +490,18 @@ class H2 extends StatelessWidget {
   const H2(
     this.text, {
     super.key,
-    this.margin = const EdgeInsets.only(top: 20, bottom: 10),
+    this.margin = const EdgeInsets.only(top: 28, bottom: 12),
   });
   @override
   Widget build(BuildContext context) => Padding(
     padding: margin,
     child: Text(
       text,
-      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+      style: const TextStyle(
+        fontSize: 17,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -.3,
+      ),
     ),
   );
 }
@@ -518,22 +531,26 @@ class KVTable extends StatelessWidget {
     return Column(
       children: [
         for (final (k, v) in rows)
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
-            decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: p.bd)),
-            ),
+          // 줄 사이는 구분선 대신 여백으로 나눈다.
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SizedBox(
                   width: keyWidth,
-                  child: Text(k, style: TextStyle(color: p.mu, fontSize: 13)),
+                  child: Text(k, style: TextStyle(color: p.mu, fontSize: 13.5)),
                 ),
                 Expanded(
                   child: v is Widget
                       ? v
-                      : Text('$v', style: const TextStyle(fontSize: 13)),
+                      : Text(
+                          '$v',
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                 ),
               ],
             ),
@@ -562,11 +579,8 @@ class ChoiceChipX extends StatelessWidget {
     final p = context.pal;
     final r = BorderRadius.circular(round ? 999 : 12);
     return Material(
-      color: on ? p.pr : (round ? p.card : p.bg),
-      shape: RoundedRectangleBorder(
-        borderRadius: r,
-        side: BorderSide(color: on ? p.pr : p.bd),
-      ),
+      color: on ? p.pr : p.mu.withValues(alpha: .08),
+      shape: RoundedRectangleBorder(borderRadius: r),
       child: InkWell(
         borderRadius: r,
         onTap: onTap,
@@ -626,12 +640,12 @@ class Field extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.only(bottom: 4),
+          padding: const EdgeInsets.only(bottom: 6),
           child: Text(
             label,
             style: TextStyle(
               fontSize: 13,
-              fontWeight: FontWeight.w500,
+              fontWeight: FontWeight.w600,
               color: context.pal.mu,
             ),
           ),
@@ -743,7 +757,12 @@ class CheckLine extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 10),
-            Expanded(child: Text(label, style: const TextStyle(fontSize: 14))),
+            Expanded(
+              child: Text(
+                label,
+                style: const TextStyle(fontSize: 14, height: 1.5),
+              ),
+            ),
           ],
         ),
       ),
@@ -758,7 +777,6 @@ class CheckLine extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: 8),
       decoration: BoxDecoration(
         color: p.card,
-        border: Border.all(color: p.bd),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Material(type: MaterialType.transparency, child: row),
@@ -872,15 +890,19 @@ class RoleTabs extends StatelessWidget {
 
   static const _filled = {
     'home': Icons.home,
-    't-status': Icons.assignment_turned_in,
     'login': Icons.person,
+    'op-home': Icons.apartment,
+    'op-req': Icons.check_circle,
+    'op-inq': Icons.chat_bubble,
+    'ad-home': Icons.grid_view_rounded,
+    'ad-acc': Icons.group,
+    'ad-req': Icons.add_business,
   };
 
   static const _tabs = {
     'u': [
       ('home', '홈', Icons.home_outlined),
       ('search', '숙소 검색', Icons.search),
-      ('t-status', '내 요청', Icons.assignment_turned_in_outlined),
       ('login', '내 정보', Icons.person_outline),
     ],
     'o': [
@@ -901,10 +923,12 @@ class RoleTabs extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.pal;
     final waiting = role == 'a' ? context.s.pendingStayRequests : 0;
+    // 모든 역할이 같은 탭 스타일: 선택 탭은 채운 아이콘 + 진한 글자.
+    // (calm 값은 예전 호출과 맞추려고 남겨 둔다.)
     return Container(
       decoration: BoxDecoration(
         color: p.card,
-        border: Border(top: BorderSide(color: p.bd)),
+        border: Border(top: BorderSide(color: p.bd.withValues(alpha: .7))),
       ),
       padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
       child: SafeArea(
@@ -928,36 +952,27 @@ class RoleTabs extends StatelessWidget {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: r == current && !calm ? p.ac : null,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
                           // 관리자 알림: 승인 대기 중인 숙소 등록 요청 수
                           child: Badge(
                             isLabelVisible: r == 'ad-req' && waiting > 0,
                             label: Text('$waiting'),
                             child: Icon(
-                              calm && r == current
-                                  ? (_filled[r] ?? icon)
-                                  : icon,
+                              r == current ? (_filled[r] ?? icon) : icon,
                               size: 22,
-                              color: r == current ? (calm ? p.tx : ink) : p.mu,
+                              color: r == current ? p.tx : p.mu,
                             ),
                           ),
                         ),
-                        const SizedBox(height: 1),
+                        const SizedBox(height: 2),
                         Text(
                           label,
                           style: TextStyle(
                             fontSize: 11,
                             color: r == current ? p.tx : p.mu,
                             fontWeight: r == current
-                                ? FontWeight.w800
+                                ? FontWeight.w700
                                 : FontWeight.w500,
                           ),
                         ),

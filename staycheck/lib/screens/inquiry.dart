@@ -371,8 +371,8 @@ class MyInquiriesScreen extends StatelessWidget {
     final p = context.pal;
     final list = s.inquiries.where((x) => x.mine).toList();
     return AppPage(
-      top: const TopBar('내 문의', back: 't-status'),
-      bottom: const RoleTabs('u', 't-status'),
+      top: const TopBar('내 문의', back: 'login'),
+      bottom: const RoleTabs('u', 'login'),
       children: [
         if (list.isEmpty)
           const EmptyState('보낸 문의가 없어요', msg: '숙소 상세에서 문의를 보낼 수 있어요.')

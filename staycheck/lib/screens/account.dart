@@ -169,26 +169,32 @@ class _Profile extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.s;
     final u = s.users.firstWhere((u) => u.$2 == s.userEmail);
+    final p = context.pal;
     final favs = s.listed.where((x) => s.fav[x.id] == true).toList();
     return AppPage(
       top: const TopBar('내 정보'),
       bottom: const RoleTabs('u', 'login'),
       children: [
-        CardBox(
+        // 이름: 카드 없이 큰 글자로만 머리를 세운다.
+        Padding(
+          padding: const EdgeInsets.only(top: 4, bottom: 4),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 '${u.$1} 님',
                 style: const TextStyle(
-                  fontSize: 18,
+                  fontSize: 24,
                   fontWeight: FontWeight.w800,
+                  letterSpacing: -.6,
                 ),
               ),
+              const SizedBox(height: 2),
               Muted(u.$2),
             ],
           ),
         ),
+
         const H2('찜한 숙소'),
         if (favs.isEmpty)
           const Muted('하트를 눌러 숙소를 찜해 보세요.')
@@ -196,67 +202,52 @@ class _Profile extends StatelessWidget {
           for (final x in favs) StayRow(x),
 
         const H2('바로가기'),
-
-        ProfileMenuButton(
-          icon: Icons.calendar_month_rounded,
-          title: '내 예약',
-          subtitle: '예약 내역을 확인하세요',
-          badge: s.myReservations.isEmpty
-              ? null
-              : '${s.myReservations.length}건',
-          onTap: () => go(context, 'my-bookings'),
-        ),
-
-        const SizedBox(height: 10),
-
-        ProfileMenuButton(
-          icon: Icons.assignment_outlined,
-          title: '내 요청',
-          subtitle: '숙소 요청 진행 상황 확인',
-          onTap: () => go(context, 't-status'),
-        ),
-
-        const SizedBox(height: 10),
-
-        ProfileMenuButton(
-          icon: Icons.chat_bubble_outline_rounded,
-          title: '내 문의',
-          subtitle: '문의 내역과 답변 확인',
-          onTap: () => go(context, 't-inq'),
+        // 메뉴 세 줄을 한 묶음 카드로: 줄 사이는 선 없이 여백만.
+        CardBox(
+          margin: EdgeInsets.zero,
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Column(
+            children: [
+              ProfileMenuButton(
+                icon: Icons.calendar_month_outlined,
+                title: '내 예약',
+                subtitle: '예약 내역을 확인하세요',
+                badge: s.myReservations.isEmpty
+                    ? null
+                    : '${s.myReservations.length}건',
+                onTap: () => go(context, 'my-bookings'),
+              ),
+              ProfileMenuButton(
+                icon: Icons.assignment_outlined,
+                title: '내 요청',
+                subtitle: '숙소 요청 진행 상황 확인',
+                badge: s.linkMade || s.submitted ? '진행 중' : null,
+                onTap: () => go(context, 't-status'),
+              ),
+              ProfileMenuButton(
+                icon: Icons.chat_bubble_outline_rounded,
+                title: '내 문의',
+                subtitle: '문의 내역과 답변 확인',
+                onTap: () => go(context, 't-inq'),
+              ),
+            ],
+          ),
         ),
 
         const SizedBox(height: 24),
 
-        // 하단 보조 메뉴
-        ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-          leading: const Icon(Icons.logout_rounded, color: Color(0xFFAA7770)),
-          title: const Text(
-            '로그아웃',
-            style: TextStyle(
-              fontSize: 14,
-              color: Color(0xFFAA7770),
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+        // 하단 보조 메뉴: 글자 버튼만
+        _SubMenu(
+          '로그아웃',
+          color: p.no,
           onTap: () {
             s.signOut();
             go(context, 'start');
           },
         ),
-
-        ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-          leading: const Icon(
-            Icons.restart_alt_rounded,
-            color: Color(0xFF858B84),
-          ),
-          title: const Text(
-            '(시연) 처음부터 다시',
-            style: TextStyle(fontSize: 14, color: Color(0xFF858B84)),
-          ),
-          trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+        _SubMenu(
+          '(시연) 처음부터 다시',
+          color: p.mu,
           onTap: () {
             s.reset();
             go(context, 'home');
@@ -374,6 +365,35 @@ class _SignupScreenState extends State<SignupScreen> {
 }
 
 /// 내 정보 화면의 바로가기 메뉴
+/// 내 정보 화면 하단의 글자 메뉴 (로그아웃 등)
+class _SubMenu extends StatelessWidget {
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+  const _SubMenu(this.label, {required this.color, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.centerLeft,
+    child: TextButton(
+      onPressed: onTap,
+      style: TextButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 14,
+          color: color,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    ),
+  );
+}
+
+/// 내 정보 메뉴 한 줄: 아이콘 · 제목/설명 · 배지 · 화살표.
+/// 묶음 카드 안에서 쓰므로 자체 테두리·배경은 없다.
 class ProfileMenuButton extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -392,71 +412,46 @@ class ProfileMenuButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFFE8EBDD)),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEDF4DC),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(icon, color: const Color(0xFF526B40), size: 23),
+    final p = context.pal;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: p.mu.withValues(alpha: .08),
+                borderRadius: BorderRadius.circular(12),
               ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF202722),
-                      ),
+              child: Icon(icon, color: p.tx, size: 20),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -.2,
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Color(0xFF858B84),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (badge != null) ...[
-                Text(
-                  badge!,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF66834D),
                   ),
-                ),
-                const SizedBox(width: 6),
-              ],
-              const Icon(
-                Icons.chevron_right_rounded,
-                color: Color(0xFF9BA197),
-                size: 22,
+                  const SizedBox(height: 2),
+                  Muted(subtitle, size: 12.5),
+                ],
               ),
+            ),
+            if (badge != null) ...[
+              Pill(badge!, p.ok),
+              const SizedBox(width: 6),
             ],
-          ),
+            Icon(Icons.chevron_right_rounded, color: p.mu, size: 22),
+          ],
         ),
       ),
     );

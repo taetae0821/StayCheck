@@ -208,179 +208,268 @@ class _StatusScreenState extends State<StatusScreen> {
 
     final cur = items.indexWhere((x) => !x.$3);
 
-    return AppPage(
-      top: TopBar('내 요청', sub: s.stay.n),
-      bottom: const RoleTabs('u', 't-status'),
-      children: [
-        // 요청 요약
-        CardBox(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Expanded(
-                    child: Text(
-                      '요청 진행 현황',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                  VPill(av, at),
-                ],
-              ),
-              const SizedBox(height: 14),
-              KVTable([
-                ('숙소', s.stay.n),
-                ('객실', s.room.n),
-                ('일정', s.dateText),
-                ('인원', '${s.ppl}명'),
-              ]),
-            ],
-          ),
-        ),
+    // 지금 진행 중인 요청이 있는지 (링크를 만들었거나 그 뒤 단계)
+    final active = s.linkMade || s.submitted || s.paid;
+    // 지난 요청: 결제까지 끝난 예약. 지금 카드에 보이는 건은 빼고 최근 순.
+    final past = s.myReservations
+        .where(
+          (r) => !(s.paid && r.stayName == s.stay.n && r.checkIn == s.checkIn),
+        )
+        .toList()
+        .reversed
+        .toList();
 
-        // 현재 상태 안내
-        if (s.appr == 2)
-          InfoBox(
-            color: p.no,
+    return AppPage(
+      top: const TopBar('내 요청', back: 'login'),
+      bottom: const RoleTabs('u', 'login'),
+      children: [
+        if (!active)
+          EmptyState(
+            '진행 중인 요청이 없어요',
+            msg: '숙소를 고르고 보호자 동의서 링크를 만들면\n여기서 진행 상황을 볼 수 있어요.',
+            topPad: 24,
+            action: Btn('숙소 둘러보기', onTap: () => go(context, 'home')),
+          )
+        else ...[
+          const _Label('현재 요청'),
+          // 현재 요청: 이 화면에서 유일한 카드. 요약과 진행 단계를 한 곳에 모은다.
+          CardBox(
+            margin: const EdgeInsets.only(bottom: 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  '반려됐어요',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-                Text(s.rejectReason),
-              ],
-            ),
-          )
-        else if (s.paid)
-          const DarkBanner('결제까지 모두 끝났어요', '입실 당일 필요 서류를 챙겨 주세요.')
-        else if (s.appr == 1)
-          const DarkBanner('운영자가 승인했어요', '이제 숙박 결제를 할 수 있어요.')
-        else if (s.submitted)
-          const DarkBanner(
-            '운영자가 확인하고 있어요',
-            '승인되면 결제할 수 있어요.',
-            icon: Icons.hourglass_top,
-          )
-        else
-          InfoBox.text('보호자가 동의서를 내고 운영자가 승인하면 결제할 수 있어요.'),
-
-        // 진행 타임라인
-        CardBox(
-          margin: const EdgeInsets.only(top: 8),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                '진행 단계',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 8),
-              for (var i = 0; i < items.length; i++)
-                _Step(
-                  label: items[i].$1,
-                  pill: items[i].$2,
-                  state: items[i].$3 ? 2 : (i == cur ? 1 : 0),
-                  first: i == 0,
-                  last: i == items.length - 1,
-                ),
-            ],
-          ),
-        ),
-
-        // 동의서 링크
-        if (s.linkMade)
-          CardBox(
-            margin: const EdgeInsets.only(top: 8),
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                Icon(Icons.link, color: p.mu, size: 21),
-                const SizedBox(width: 10),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '보호자 동의서 링크',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        s.stay.n,
+                        style: const TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -.4,
+                          height: 1.3,
                         ),
                       ),
-                      Muted('보낸 날부터 72시간 유효해요', size: 11),
-                    ],
+                    ),
+                    const SizedBox(width: 12),
+                    VPill(av, at),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                KVTable([
+                  ('객실', s.room.n),
+                  ('일정', s.dateText),
+                  ('인원', '${s.ppl}명'),
+                ]),
+                const SizedBox(height: 20),
+                Text(
+                  '진행 단계',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: p.mu,
                   ),
                 ),
-                OutlinedButton(
-                  onPressed: () async {
-                    await Clipboard.setData(
-                      const ClipboardData(text: consentLink),
-                    );
-                    if (mounted) setState(() => copied = true);
-                  },
-                  child: Text(copied ? '복사됨' : '링크 복사'),
-                ),
+                const SizedBox(height: 4),
+                for (var i = 0; i < items.length; i++)
+                  _Step(
+                    label: items[i].$1,
+                    pill: items[i].$2,
+                    state: items[i].$3 ? 2 : (i == cur ? 1 : 0),
+                    first: i == 0,
+                    last: i == items.length - 1,
+                  ),
               ],
             ),
           ),
 
-        const SizedBox(height: 8),
+          // 현재 상태 안내
+          if (s.appr == 2)
+            InfoBox(
+              color: p.no,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    '반려됐어요',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  Text(s.rejectReason),
+                ],
+              ),
+            )
+          else if (s.paid)
+            const DarkBanner('결제까지 모두 끝났어요', '입실 당일 필요 서류를 챙겨 주세요.')
+          else if (s.appr == 1)
+            const DarkBanner('운영자가 승인했어요', '이제 숙박 결제를 할 수 있어요.')
+          else if (s.submitted)
+            const DarkBanner(
+              '운영자가 확인하고 있어요',
+              '승인되면 결제할 수 있어요.',
+              icon: Icons.hourglass_top,
+            )
+          else
+            InfoBox.text('보호자가 동의서를 내고 운영자가 승인하면 결제할 수 있어요.'),
 
-        // 결제 버튼
-        if (s.appr == 2)
-          Btn(
-            '동의서 다시 작성',
-            onTap: () {
-              s.update(() {
-                s.submitted = false;
-                s.appr = 0;
-                s.auth = false;
-                s.authPhase = 0;
-                s.file = '';
-                s.fileChecked = false;
-                s.sign = [];
-                s.opChecks = [false, false];
-              });
-              go(context, 'g1');
-            },
-          )
-        else
-          Btn(
-            s.paid ? '결제 완료' : '숙박 결제하기',
-            onTap: s.appr == 1 && !s.paid ? () => go(context, 't-pay') : null,
+          // 동의서 링크: 카드 없이 한 줄
+          if (s.linkMade)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                children: [
+                  Icon(Icons.link, color: p.mu, size: 20),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '보호자 동의서 링크',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                          ),
+                        ),
+                        Muted('보낸 날부터 72시간 유효해요', size: 12),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () async {
+                      await Clipboard.setData(
+                        const ClipboardData(text: consentLink),
+                      );
+                      if (mounted) setState(() => copied = true);
+                    },
+                    child: Text(
+                      copied ? '복사됨' : '링크 복사',
+                      style: TextStyle(
+                        color: p.tx,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+          const SizedBox(height: 4),
+
+          // 결제 버튼
+          if (s.appr == 2)
+            Btn(
+              '동의서 다시 작성',
+              onTap: () {
+                s.update(() {
+                  s.submitted = false;
+                  s.appr = 0;
+                  s.auth = false;
+                  s.authPhase = 0;
+                  s.file = '';
+                  s.fileChecked = false;
+                  s.sign = [];
+                  s.opChecks = [false, false];
+                });
+                go(context, 'g1');
+              },
+            )
+          else
+            Btn(
+              s.paid ? '결제 완료' : '숙박 결제하기',
+              onTap: s.appr == 1 && !s.paid ? () => go(context, 't-pay') : null,
+            ),
+
+          Center(
+            child: LinkBtn(
+              '진행 상태 새로고침',
+              icon: Icons.refresh,
+              onTap: () => s.update(),
+            ),
           ),
 
-        Center(
-          child: LinkBtn(
-            '진행 상태 새로고침',
-            icon: Icons.refresh,
-            onTap: () => s.update(),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              LinkBtn(
+                '내 문의 보기',
+                icon: Icons.chat_bubble_outline,
+                onTap: () => go(context, 't-inq'),
+              ),
+              LinkBtn(
+                '(시연) 보호자 화면',
+                icon: Icons.open_in_new,
+                onTap: () => go(context, 'g1'),
+              ),
+            ],
           ),
-        ),
+        ],
 
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            LinkBtn(
-              '내 문의 보기',
-              icon: Icons.chat_bubble_outline,
-              onTap: () => go(context, 't-inq'),
-            ),
-            LinkBtn(
-              '(시연) 보호자 화면',
-              icon: Icons.open_in_new,
-              onTap: () => go(context, 'g1'),
-            ),
-          ],
-        ),
+        // 지난 요청: 카드 없이 여백으로만 나눈 단순 목록
+        if (past.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          const _Label('지난 요청'),
+          for (final r in past) _PastRow(r),
+        ],
       ],
+    );
+  }
+}
+
+/// 섹션 이름 (현재 요청 / 지난 요청)
+class _Label extends StatelessWidget {
+  final String text;
+  const _Label(this.text);
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 8, bottom: 8),
+    child: Text(
+      text,
+      style: const TextStyle(
+        fontSize: 17,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -.3,
+      ),
+    ),
+  );
+}
+
+/// 지난 요청 한 줄: 숙소 · 일정/객실/인원 · 상태
+class _PastRow extends StatelessWidget {
+  final Reservation r;
+  const _PastRow(this.r);
+
+  @override
+  Widget build(BuildContext context) {
+    final over = r.isPast(DateTime.now());
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  r.stayName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -.2,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Muted('${r.dates} · ${r.room} · ${r.people}명', size: 12.5),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          VPill(over ? V.pe : V.ok, over ? '이용 완료' : '예약 확정'),
+        ],
+      ),
     );
   }
 }

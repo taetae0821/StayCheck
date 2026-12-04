@@ -75,7 +75,7 @@ class Segmented extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: p.dark ? p.bd : const Color(0xFFE6ECDD),
+        color: p.dark ? p.bd : p.mu.withValues(alpha: .08),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
@@ -135,9 +135,9 @@ class AiNote extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: 12),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: p.dark ? p.grad0 : const Color(0xFFE5F2C8),
+        // 옅은 라임 면만으로 강조: 테두리는 없앤다.
+        color: p.dark ? p.grad0 : p.ac.withValues(alpha: .28),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: p.ac),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -187,7 +187,7 @@ class DarkBanner extends StatelessWidget {
     padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
       color: deep,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(16),
     ),
     child: Row(
       children: [
