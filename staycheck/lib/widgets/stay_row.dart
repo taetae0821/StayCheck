@@ -9,7 +9,11 @@ import 'ui.dart';
 /// 숙소 목록 한 줄: 사진 · 이름 · 판정 · 위치 · 조건 · 요금.
 class StayRow extends StatelessWidget {
   final Stay stay;
-  const StayRow(this.stay, {super.key});
+
+  /// 인기 순위 (사진 왼쪽 위 배지)와 위치 아래 한 줄 메모 (예: 예약·찜 수)
+  final int? rank;
+  final String? note;
+  const StayRow(this.stay, {super.key, this.rank, this.note});
 
   static const _radius = 12.0; // 썸네일·행 탭 영역
   static const _maxTags = 2;
@@ -47,6 +51,30 @@ class StayRow extends StatelessWidget {
                     fit: StackFit.expand,
                     children: [
                       StayPhoto(stay),
+                      if (rank != null)
+                        Positioned(
+                          left: 0,
+                          top: 0,
+                          child: Container(
+                            width: 30,
+                            height: 30,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: rank! <= 3 ? p.ac : p.pr,
+                              borderRadius: const BorderRadius.only(
+                                bottomRight: Radius.circular(10),
+                              ),
+                            ),
+                            child: Text(
+                              '$rank',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w900,
+                                color: rank! <= 3 ? p.tx : p.onpr,
+                              ),
+                            ),
+                          ),
+                        ),
                       Positioned(
                         right: 6,
                         top: 6,
@@ -81,6 +109,17 @@ class StayRow extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     IconText(Icons.place_outlined, stay.loc, size: 12.5),
+                    if (note != null) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        note!,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: p.tx,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 8),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.end,

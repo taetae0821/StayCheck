@@ -111,6 +111,7 @@ class HomeScreen extends StatelessWidget {
                   onTap: () {
                     s.update(() {
                       s.searched = true;
+                      s.query = '';
                       s.kinds = s.cat == '전체' ? {} : {s.cat};
                       s.locs = {};
                       s.budLo = 0;

@@ -895,6 +895,7 @@ class RoleTabs extends StatelessWidget {
 
   static const _filled = {
     'home': Icons.home,
+    'popular': Icons.local_fire_department,
     'login': Icons.person,
     'op-home': Icons.apartment,
     'op-req': Icons.check_circle,
@@ -907,6 +908,7 @@ class RoleTabs extends StatelessWidget {
   static const _tabs = {
     'u': [
       ('home', '홈', Icons.home_outlined),
+      ('popular', '인기 숙소', Icons.local_fire_department_outlined),
       ('login', '내 정보', Icons.person_outline),
     ],
     'o': [

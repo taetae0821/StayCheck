@@ -149,6 +149,9 @@ class AppState extends ChangeNotifier {
   // ── 탐색 ──
   late bool searched;
 
+  /// 검색어 (숙소 이름·동·유형·주소)
+  late String query;
+
   /// 조건 검색에서 인원을 정했는지. 정하지 않았으면 인원 초과 판단을 하지 않는다.
   late bool pplSet;
   late String cat;
@@ -251,6 +254,7 @@ class AppState extends ChangeNotifier {
     policies.clear(); // 판정은 운영자가 정책을 저장해야 바뀐다
     StayDb.sort();
     searched = false;
+    query = '';
     pplSet = false;
     cat = '전체';
     fav = {};
@@ -520,12 +524,55 @@ class AppState extends ChangeNotifier {
   /// 검색 조건(판정·지역·유형·1인 예산)에 맞는 숙소.
   List<Stay> get filtered => listed.where((s) {
     final per = s.price / ppl; // 1인 1박
-    return filter.contains(s.v) &&
+    return matchesQuery(s) &&
+        filter.contains(s.v) &&
         (locs.isEmpty || locs.contains(s.dong)) &&
         (kinds.isEmpty || kinds.contains(s.type)) &&
         per >= budLo &&
         (budHi >= budMax || per <= budHi);
   }).toList();
+
+  /// 검색어가 숙소 이름·동·유형·주소 중 하나에 들어 있는지 (띄어쓰기 무시)
+  bool matchesQuery(Stay s) {
+    final q = query.replaceAll(' ', '').toLowerCase();
+    if (q.isEmpty) return true;
+    return [s.n, s.dong, s.type, s.road, s.jibun]
+        .any((t) => t.replaceAll(' ', '').toLowerCase().contains(q));
+  }
+
+  // ── 인기 숙소 ──
+  // 순위 점수 = 예약 수 + 찜 수.
+  // 시연: 다른 학생들의 예약·찜은 숙소마다 고정된 가데이터로 깔고,
+  // 앱에서 실제로 한 예약과 내 찜을 그 위에 더한다.
+
+  static int _seed(String id) {
+    var h = 0x811c9dc5; // FNV-1a: 실행할 때마다 같은 값
+    for (final c in id.codeUnits) {
+      h = ((h ^ c) * 0x01000193) & 0xffffffff;
+    }
+    return h;
+  }
+
+  /// 예약 수 (가데이터 + 앱에서 한 예약)
+  int bookCount(Stay s) {
+    final base = _seed(s.id) % 30 + (hasOperator(s) ? 25 : 0);
+    return base + reservations.where((r) => r.stayId == s.id).length;
+  }
+
+  /// 찜 수 (가데이터 + 내 찜)
+  int favCount(Stay s) {
+    final base = (_seed(s.id) >> 8) % 60 + (hasOperator(s) ? 35 : 0);
+    return base + (fav[s.id] == true ? 1 : 0);
+  }
+
+  int popScore(Stay s) => bookCount(s) + favCount(s);
+
+  /// 인기 숙소 TOP 10: 예약할 수 없는(청소년 불가) 숙소는 뺀다
+  List<Stay> get top10 {
+    final l = listed.where((s) => s.v != V.no).toList()
+      ..sort((a, b) => popScore(b).compareTo(popScore(a)));
+    return l.take(10).toList();
+  }
 
   /// 예산 구간을 정했는지 (기본값 0원 ~ 상한 없음이 아니면)
   bool get budSet => budLo > 0 || budHi < budMax;

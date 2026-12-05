@@ -12,6 +12,7 @@ import 'screens/op_inbox.dart';
 import 'screens/operator.dart';
 import 'screens/payment.dart';
 import 'screens/request.dart';
+import 'screens/popular.dart';
 import 'screens/search.dart';
 import 'screens/start.dart';
 
@@ -24,6 +25,7 @@ final Map<String, ScreenBuilder> routes = {
   'start': () => const StartScreen(),
   // 청소년
   'home': () => const HomeScreen(),
+  'popular': () => const PopularScreen(),
   'search': () => const SearchScreen(),
   'results': () => const ResultsScreen(),
   'detail': () => const DetailScreen(),

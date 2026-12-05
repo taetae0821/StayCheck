@@ -136,7 +136,7 @@ class FilterDrawer extends StatefulWidget {
 }
 
 class _FilterDrawerState extends State<FilterDrawer> {
-  String open = '판정';
+  String open = '내 조건';
 
   @override
   Widget build(BuildContext context) {
@@ -167,6 +167,11 @@ class _FilterDrawerState extends State<FilterDrawer> {
         picked.isEmpty ? '전체' : picked.join(', ');
 
     final sections = <(String, String, Widget)>[
+      (
+        '내 조건',
+        '${s.ppl}명 · ${s.lv} · 보호자 동행 ${s.esc}',
+        const _MyConditions(),
+      ),
       (
         '판정',
         s.filter.length == V.values.length
@@ -298,6 +303,97 @@ class _FilterDrawerState extends State<FilterDrawer> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// 판정에 쓰는 내 조건: 인원·학교급·보호자 동행·동의서 준비·희망 시설
+class _MyConditions extends StatelessWidget {
+  const _MyConditions();
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.s;
+    Widget item(String title, Widget child) => Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 8),
+          child,
+        ],
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        item(
+          '인원',
+          Row(
+            children: [
+              SquareBtn(
+                label: '줄이기',
+                size: 36,
+                onTap: () => s.update(() => s.ppl = s.ppl > 1 ? s.ppl - 1 : 1),
+                child: const Icon(Icons.remove, size: 18),
+              ),
+              const SizedBox(width: 16),
+              Text(
+                '${s.ppl}명',
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(width: 16),
+              SquareBtn(
+                label: '늘리기',
+                size: 36,
+                onTap: () => s.update(() => s.ppl++),
+                child: const Icon(Icons.add, size: 18),
+              ),
+            ],
+          ),
+        ),
+        item(
+          '학교급',
+          ChoiceGroup(
+            options: const ['중학생', '고등학생'],
+            isOn: (v) => s.lv == v,
+            onTap: (v) => s.update(() => s.lv = v),
+          ),
+        ),
+        item(
+          '보호자 동행',
+          ChoiceGroup(
+            options: const ['예', '아니오'],
+            isOn: (v) => s.esc == v,
+            onTap: (v) => s.update(() => s.esc = v),
+          ),
+        ),
+        item(
+          '동의서 준비',
+          ChoiceGroup(
+            options: const ['준비 가능', '어려움'],
+            isOn: (v) => s.doc == v,
+            onTap: (v) => s.update(() => s.doc = v),
+          ),
+        ),
+        item(
+          '희망 시설',
+          ChoiceGroup(
+            options: const ['수영장', '취사', '바비큐', '노래방'],
+            isOn: s.fac.contains,
+            onTap: (v) => s.update(
+              () => s.fac.contains(v) ? s.fac.remove(v) : s.fac.add(v),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

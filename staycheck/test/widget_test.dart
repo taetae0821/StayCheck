@@ -180,9 +180,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.bySemanticsLabel('강릉 숙소 검색'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('숙소 검색하기'));
+    await tester.ensureVisible(find.text('전체 숙소 ${s.listed.length}곳 보기'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('숙소 검색하기'));
+    await tester.tap(find.text('전체 숙소 ${s.listed.length}곳 보기'));
     await tester.pumpAndSettle();
     expect(find.text('검색 결과 ${s.listed.length}곳'), findsOneWidget);
     s.update(() => s.filter.remove(V.no));
@@ -218,6 +218,54 @@ void main() {
     await tester.tap(find.text('동의서 작성하기'));
     await tester.pumpAndSettle();
     expect(find.textContaining('숙박 동의를'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('검색어로 찾고, 결과 화면 필터 패널에서 내 조건을 바꾼다', (tester) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final s = AppState();
+    await tester.pumpWidget(StayCheckApp(state: s));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('강릉 숙소 검색'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '펜션');
+    await tester.tap(find.text('검색'));
+    await tester.pumpAndSettle();
+    expect(s.query, '펜션');
+    expect(s.filtered, isNotEmpty);
+    expect(s.filtered.length, lessThan(s.listed.length));
+    expect(s.filtered.every(s.matchesQuery), isTrue);
+    await tester.tap(find.text('필터'));
+    await tester.pumpAndSettle();
+    expect(find.text('학교급'), findsOneWidget); // 내 조건이 먼저 펼쳐져 있다
+    await tester.tap(find.text('중학생'));
+    await tester.pumpAndSettle();
+    expect(s.lv, '중학생');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('인기 숙소 탭: 예약 수 + 찜 수 순 TOP 10, 찜하면 점수가 오른다', (tester) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final s = AppState();
+    final top = s.top10;
+    expect(top.length, 10);
+    expect(top.any((x) => x.v == V.no), isFalse);
+    for (var i = 1; i < top.length; i++) {
+      expect(s.popScore(top[i - 1]) >= s.popScore(top[i]), isTrue);
+    }
+    final before = s.popScore(top.last);
+    s.toggleFav(top.last.id);
+    expect(s.popScore(top.last), before + 1);
+    await tester.pumpWidget(StayCheckApp(state: s));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('인기 숙소'));
+    await tester.pumpAndSettle();
+    expect(find.text('인기 숙소 TOP 10'), findsOneWidget);
+    expect(find.text('1'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
