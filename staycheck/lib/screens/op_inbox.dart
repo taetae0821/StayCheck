@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data.dart';
 import '../nav.dart';
 import '../state.dart';
 import '../widgets/ui.dart';
@@ -18,23 +19,44 @@ void answerInquiry(AppState s, int id, String reply) {
   s.bg((b) => b.answerInquiry(id, reply.trim()));
 }
 
+/// 문의함. 운영자는 내 숙소 문의만, 관리자는 모든 숙소의 문의를 본다
+/// (운영자가 없는 숙소의 문의는 관리자(운영팀)가 답한다).
 class OpInboxScreen extends StatelessWidget {
-  const OpInboxScreen({super.key});
+  final bool admin;
+  const OpInboxScreen({super.key, this.admin = false});
 
   @override
   Widget build(BuildContext context) {
     final s = context.s;
+    final p = context.pal;
     final names = s.opStayNames;
-    final list = s.inquiries.where((x) => names.contains(x.n)).toList();
+    final list = admin
+        ? s.inquiries
+        : s.inquiries.where((x) => names.contains(x.n)).toList();
+    final waiting = list.where((x) => !x.answered).length;
+    bool team(Inquiry x) {
+      final st = stayByName(x.n);
+      return st == null || !s.hasOperator(st);
+    }
+
     return AppPage(
-      top: TopBar('문의함 · 대기 ${s.pendingInquiries}건'),
-      bottom: const RoleTabs('o', 'op-inq'),
+      top: TopBar('문의함 · 대기 $waiting건'),
+      bottom: RoleTabs(admin ? 'a' : 'o', admin ? 'ad-inq' : 'op-inq'),
       children: [
+        if (admin)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 4),
+            child: Muted(
+              '학생이 보낸 모든 문의예요. 사장님이 없는 숙소의 문의는 운영팀이 답해요.',
+              size: 12.5,
+            ),
+          ),
         if (list.isEmpty) const EmptyState('받은 문의가 없어요'),
         for (final x in list)
           CardBox(
-            onTap: () =>
-                Navigator.of(context).pushNamed('op-inq-d', arguments: x.id),
+            onTap: () => Navigator.of(
+              context,
+            ).pushNamed(admin ? 'ad-inq-d' : 'op-inq-d', arguments: x.id),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -42,7 +64,7 @@ class OpInboxScreen extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        names.length > 1
+                        admin || names.length > 1
                             ? '${x.n} · ${_who(x)} 님'
                             : '${_who(x)} 님 · ${x.room}',
                         style: const TextStyle(fontWeight: FontWeight.w700),
@@ -53,7 +75,19 @@ class OpInboxScreen extends StatelessWidget {
                 ),
                 Padding(
                   padding: const EdgeInsets.only(top: 2, bottom: 6),
-                  child: Row(children: [Muted('${x.d} '), AiMark(x)]),
+                  child: Row(
+                    children: [
+                      Muted('${x.d} '),
+                      AiMark(x),
+                      if (admin) ...[
+                        const SizedBox(width: 4),
+                        Pill(
+                          team(x) ? '운영팀 답변' : '사장님 답변',
+                          team(x) ? p.co : p.mu,
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
                 Muted(
                   x.text.length > 56 ? '${x.text.substring(0, 56)}…' : x.text,
@@ -67,7 +101,8 @@ class OpInboxScreen extends StatelessWidget {
 }
 
 class OpInquiryDetailScreen extends StatefulWidget {
-  const OpInquiryDetailScreen({super.key});
+  final bool admin;
+  const OpInquiryDetailScreen({super.key, this.admin = false});
 
   @override
   State<OpInquiryDetailScreen> createState() => _OpInquiryDetailState();
@@ -83,9 +118,10 @@ class _OpInquiryDetailState extends State<OpInquiryDetailScreen> {
     final id = ModalRoute.of(context)?.settings.arguments as int?;
     final x =
         s.inquiries.where((y) => y.id == id).firstOrNull ?? s.inquiries.first;
+    final inbox = widget.admin ? 'ad-inq' : 'op-inq';
     return AppPage(
-      top: const TopBar('문의 상세', back: 'op-inq'),
-      bottom: const RoleTabs('o', 'op-inq'),
+      top: TopBar('문의 상세', back: inbox),
+      bottom: RoleTabs(widget.admin ? 'a' : 'o', inbox),
       children: [
         Row(
           children: [
@@ -133,7 +169,7 @@ class _OpInquiryDetailState extends State<OpInquiryDetailScreen> {
             onTap: reply.trim().length > 1
                 ? () {
                     answerInquiry(s, x.id, reply);
-                    goBack(context, 'op-inq');
+                    goBack(context, inbox);
                   }
                 : null,
           ),

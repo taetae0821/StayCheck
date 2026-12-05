@@ -8,20 +8,23 @@ import '../theme.dart';
 import '../widgets/kit.dart';
 import '../widgets/ui.dart';
 
-/// 고른 질문으로 문의 글 초안을 만든다.
+/// 고른 질문으로 문의 글 기본 문구를 만든다 (AI를 쓸 수 없을 때).
 String draftInquiry(AppState s) {
   final picked = [
     for (var i = 0; i < inquiryQuestions.length; i++)
       if (s.qs[i]) inquiryQuestions[i],
-    if (s.qs[3] && s.qOther.trim().isNotEmpty) s.qOther.trim(),
   ];
   final ask = picked.isEmpty ? '' : ' ${picked.join(', ')}도 알려 주세요.';
+  final note = s.qOther.trim();
   return '안녕하세요, ${s.stay.n} 담당자님. ${s.checkIn.month}월 ${s.checkIn.day}일 ${s.lv} ${s.ppl}명이 보호자 없이 '
-      '1박 숙박이 가능한지 문의드립니다.$ask';
+      '1박 숙박이 가능한지 문의드립니다.$ask${note.isEmpty ? '' : ' 그리고 $note'}';
 }
 
-/// 지금 보이는 문의 글 (직접 고치지 않았으면 항상 최신 초안).
-String inquiryText(AppState s) => s.edited ? s.msg : draftInquiry(s);
+/// AI 글이 있으면 AI 글, 없으면 기본 문구
+String _base(AppState s) => s.aiDraft ?? draftInquiry(s);
+
+/// 지금 보이는 문의 글 (직접 고치지 않았으면 AI 글 또는 최신 기본 문구).
+String inquiryText(AppState s) => s.edited ? s.msg : _base(s);
 
 void sendInquiry(AppState s) {
   final text = inquiryText(s).trim();
@@ -69,7 +72,9 @@ class InquiryScreen extends StatelessWidget {
     final p = context.pal;
     final text = inquiryText(s);
     final tel = s.stay.tel;
-    final canUse = s.qs.any((x) => x) && text.trim().length > 4;
+    final canUse =
+        (s.qs.any((x) => x) || s.qOther.trim().isNotEmpty) &&
+        text.trim().length > 4;
 
     void copy(String t, String done) {
       Clipboard.setData(ClipboardData(text: t));
@@ -109,6 +114,8 @@ class InquiryScreen extends StatelessWidget {
                       s.qOther = '';
                       s.msg = '';
                       s.edited = false;
+                      s.aiDraft = null;
+                      s.aiMsg = '';
                     }),
                   ),
                   Text('·', style: TextStyle(color: p.mu)),
@@ -138,7 +145,7 @@ class InquiryScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 2),
-        const Muted('고르면 AI가 숙소에 보낼 문의 글을 써 줘요.', size: 13),
+        const Muted('고르고 적으면 AI가 숙소에 보낼 문의 글로 정리해 줘요.', size: 13),
         const SizedBox(height: 6),
         GroupCard(
           children: [
@@ -146,36 +153,44 @@ class InquiryScreen extends StatelessWidget {
               _Q(
                 inquiryQuestions[i],
                 value: s.qs[i],
-                onChanged: (v) => s.update(() => s.qs[i] = v),
+                onChanged: (v) => s.update(() {
+                  s.qs[i] = v;
+                  s.aiDraft = null;
+                }),
               ),
-            _Q(
-              '기타',
-              value: s.qs[3],
-              onChanged: (v) => s.update(() => s.qs[3] = v),
-              trailing: Expanded(
-                child: Theme(
-                  data: Theme.of(context).copyWith(
-                    inputDecorationTheme: Theme.of(context).inputDecorationTheme
-                        .copyWith(
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                        ),
-                  ),
-                  child: TextIn(
-                    value: s.qOther,
-                    hint: '직접 입력',
-                    onChanged: (v) => s.update(() {
-                      s.qOther = v;
-                      s.qs[3] = v.trim().isNotEmpty;
-                    }),
-                  ),
-                ),
-              ),
-            ),
           ],
         ),
+        const Label('더 궁금한 점'),
+        TextIn(
+          value: s.qOther,
+          minLines: 3,
+          hint: '예: 저녁에 바비큐 그릴을 쓸 수 있나요? 체크인을 조금 늦게 해도 될까요?',
+          semanticLabel: '더 궁금한 점',
+          onChanged: (v) => s.update(() {
+            s.qOther = v;
+            s.qs[3] = v.trim().isNotEmpty;
+            s.aiDraft = null;
+          }),
+        ),
+        const SizedBox(height: 10),
+        Btn(
+          s.aiBusy
+              ? 'AI가 정리하는 중…'
+              : s.aiDraft == null
+              ? 'AI로 문의 글 정리하기'
+              : 'AI로 다시 정리하기',
+          icon: Icons.auto_awesome,
+          secondary: s.aiDraft != null,
+          margin: EdgeInsets.zero,
+          onTap: s.aiBusy || !(s.qs.any((x) => x) || s.qOther.trim().isNotEmpty)
+              ? null
+              : s.makeAiDraft,
+        ),
+        if (s.aiMsg.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Muted(s.aiMsg, size: 12),
+          ),
         const Label('AI가 만든 문의 글'),
         CardBox(
           margin: EdgeInsets.zero,
@@ -199,8 +214,8 @@ class InquiryScreen extends StatelessWidget {
                       children: [
                         Icon(Icons.auto_awesome, size: 12, color: p.ac),
                         const SizedBox(width: 3),
-                        const Text(
-                          'AI 작성',
+                        Text(
+                          s.aiDraft == null ? '기본 문구' : 'AI 작성',
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: 11,
@@ -228,7 +243,7 @@ class InquiryScreen extends StatelessWidget {
                   semanticLabel: '문의 글',
                   onChanged: (v) => s.update(() {
                     s.msg = v;
-                    s.edited = v != draftInquiry(s);
+                    s.edited = v != _base(s);
                   }),
                 ),
               ),
@@ -303,13 +318,7 @@ class _Q extends StatelessWidget {
   final String label;
   final bool value;
   final ValueChanged<bool> onChanged;
-  final Widget? trailing;
-  const _Q(
-    this.label, {
-    required this.value,
-    required this.onChanged,
-    this.trailing,
-  });
+  const _Q(this.label, {required this.value, required this.onChanged});
 
   @override
   Widget build(BuildContext context) => InkWell(
@@ -328,13 +337,7 @@ class _Q extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          if (trailing == null)
-            Expanded(child: Text(label, style: const TextStyle(fontSize: 13.5)))
-          else ...[
-            Text(label, style: const TextStyle(fontSize: 13.5)),
-            const SizedBox(width: 12),
-            trailing!,
-          ],
+          Expanded(child: Text(label, style: const TextStyle(fontSize: 13.5))),
         ],
       ),
     ),

@@ -903,6 +903,7 @@ class RoleTabs extends StatelessWidget {
     'ad-home': Icons.grid_view_rounded,
     'ad-acc': Icons.group,
     'ad-req': Icons.add_business,
+    'ad-inq': Icons.chat_bubble,
   };
 
   static const _tabs = {
@@ -921,6 +922,7 @@ class RoleTabs extends StatelessWidget {
       ('ad-home', '대시보드', Icons.grid_view),
       ('ad-acc', '운영자 계정', Icons.group_outlined),
       ('ad-req', '등록 요청', Icons.add_business_outlined),
+      ('ad-inq', '문의함', Icons.chat_bubble_outline),
       ('staff-logout', '로그아웃', Icons.logout),
     ],
   };

@@ -60,5 +60,7 @@ final Map<String, ScreenBuilder> routes = {
   'ad-acc': () => const AdminAccountsScreen(),
   'ad-acc-new': () => const AdminNewOperatorScreen(),
   'ad-req': () => const AdminStayRequestsScreen(),
+  'ad-inq': () => const OpInboxScreen(admin: true),
+  'ad-inq-d': () => const OpInquiryDetailScreen(admin: true),
   // end
 };

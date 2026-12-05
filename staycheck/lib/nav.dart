@@ -5,7 +5,7 @@ const tabRoots = {
   'splash', 'start', //
   'home', 'popular', 't-status', 'login', //
   'op-home', 'op-req', 'op-inq', //
-  'ad-home', 'ad-acc', 'ad-req',
+  'ad-home', 'ad-acc', 'ad-req', 'ad-inq',
 };
 
 /// 목업의 go(h).

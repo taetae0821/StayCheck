@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import 'data.dart';
+import 'services/ai.dart';
 import 'services/backend.dart';
 import 'services/tour_api.dart';
 
@@ -176,7 +177,12 @@ class AppState extends ChangeNotifier {
   // ── 문의 ──
   late List<Inquiry> inquiries;
   late List<bool> qs;
-  late String qOther; // '기타' 질문
+  late String qOther; // 직접 적은 궁금한 점 (AI가 문의 글로 정리)
+
+  /// AI가 정리한 문의 글 (질문을 바꾸면 지운다), 만드는 중인지, 안내 문구
+  String? aiDraft;
+  bool aiBusy = false;
+  String aiMsg = '';
   late bool gen, edited;
   late String msg, baseMsg;
 
@@ -305,6 +311,9 @@ class AppState extends ChangeNotifier {
     ];
     qs = [true, true, false, false];
     qOther = '';
+    aiDraft = null;
+    aiBusy = false;
+    aiMsg = '';
     gen = false;
     edited = false;
     msg = '';
@@ -536,8 +545,13 @@ class AppState extends ChangeNotifier {
   bool matchesQuery(Stay s) {
     final q = query.replaceAll(' ', '').toLowerCase();
     if (q.isEmpty) return true;
-    return [s.n, s.dong, s.type, s.road, s.jibun]
-        .any((t) => t.replaceAll(' ', '').toLowerCase().contains(q));
+    return [
+      s.n,
+      s.dong,
+      s.type,
+      s.road,
+      s.jibun,
+    ].any((t) => t.replaceAll(' ', '').toLowerCase().contains(q));
   }
 
   // ── 인기 숙소 ──
@@ -572,6 +586,42 @@ class AppState extends ChangeNotifier {
     final l = listed.where((s) => s.v != V.no).toList()
       ..sort((a, b) => popScore(b).compareTo(popScore(a)));
     return l.take(10).toList();
+  }
+
+  /// 고른 질문 + 직접 적은 내용을 AI로 문의 글 하나로 정리한다.
+  /// AI를 못 쓰면 기본 문구를 그대로 두고 이유를 알려 준다.
+  Future<void> makeAiDraft() async {
+    if (aiBusy) return;
+    update(() {
+      aiBusy = true;
+      aiMsg = '';
+    });
+    final t = await Ai.inquiry({
+      'stay': stay.n,
+      'room': room.n,
+      'date': '${checkIn.month}월 ${checkIn.day}일',
+      'nights': nights,
+      'level': lv,
+      'people': ppl,
+      'escort': esc,
+      'questions': [
+        for (var i = 0; i < inquiryQuestions.length; i++)
+          if (qs[i]) inquiryQuestions[i],
+      ],
+      'note': qOther,
+    });
+    update(() {
+      aiBusy = false;
+      if (t != null) {
+        aiDraft = t;
+        msg = '';
+        edited = false;
+      } else {
+        aiMsg = Ai.enabled
+            ? 'AI 연결에 실패해서 기본 문구를 보여 드려요'
+            : 'AI 키가 등록되지 않아 기본 문구를 보여 드려요';
+      }
+    });
   }
 
   /// 예산 구간을 정했는지 (기본값 0원 ~ 상한 없음이 아니면)

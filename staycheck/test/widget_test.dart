@@ -850,6 +850,48 @@ void main() {
     expect(tester.takeException(), isNull);
     s.reset();
   });
+  testWidgets('문의: 더 궁금한 점을 적고 AI 정리 (키 없으면 기본 문구), 관리자 문의함에 보인다', (tester) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final s = AppState();
+    // 사장님이 없는 숙소에 문의한다
+    final st = s.listed.firstWhere((x) => !s.hasOperator(x) && x.v != V.no);
+    s.cur = st.id;
+    await tester.pumpWidget(StayCheckApp(state: s, initialRoute: 'inquiry'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextField).first,
+      '저녁에 바비큐 그릴을 쓸 수 있나요?',
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('그리고 저녁에 바비큐'), findsOneWidget);
+    await tester.tap(find.text('AI로 문의 글 정리하기'));
+    await tester.pumpAndSettle();
+    expect(s.aiDraft, isNull); // 시험 환경엔 키가 없다
+    expect(find.text('AI 키가 등록되지 않아 기본 문구를 보여 드려요'), findsOneWidget);
+    await tester.tap(find.text('앱으로 보내기'));
+    await tester.pumpAndSettle();
+    expect(s.inquiries.first.n, st.n);
+    expect(s.inquiries.first.text, contains('바비큐'));
+    // 관리자 문의함
+    s.staff = 'admin';
+    await tester.pumpWidget(const SizedBox()); // 앱을 새로 띄운다
+    await tester.pumpWidget(StayCheckApp(state: s, initialRoute: 'ad-inq'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining(st.n), findsWidgets);
+    expect(find.text('운영팀 답변'), findsWidgets);
+    await tester.tap(find.textContaining(st.n).first);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '네, 밤 10시까지 쓸 수 있어요.');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('답변 보내기'));
+    await tester.pumpAndSettle();
+    expect(s.inquiries.first.answered, isTrue);
+    expect(tester.takeException(), isNull);
+    s.reset();
+  });
+
   test('학생 앱에는 모든 숙소가 보이고, 새 숙소를 승인하면 늘어난다', () async {
     final s = AppState()..staff = 'admin';
     final before = s.listed.length;
