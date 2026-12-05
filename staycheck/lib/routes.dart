@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'screens/account.dart';
 import 'screens/admin.dart';
 import 'screens/bookings.dart';
+import 'screens/chat.dart';
 import 'screens/detail.dart';
 import 'screens/guardian.dart';
 import 'screens/home.dart';
@@ -36,6 +37,7 @@ final Map<String, ScreenBuilder> routes = {
   'login': () => const LoginScreen(),
   'my-bookings': () => const MyBookingsScreen(),
   'signup': () => const SignupScreen(),
+  'chat': () => const ChatScreen(),
   // 보호자
   'g1': () => const GuardIntroScreen(),
   'g2': () => const GuardInfoScreen(),

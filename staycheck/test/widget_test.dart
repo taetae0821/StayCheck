@@ -193,6 +193,34 @@ void main() {
     expect(find.text('조건에 맞는 숙소가 없어요'), findsOneWidget);
   });
 
+  testWidgets('채팅: 학생이 동의서 링크를 보내고 보호자가 눌러 동의서를 연다', (tester) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final s = AppState()..linkMade = true;
+    s.guests = ['김학생', '이친구', '박친구'];
+    await tester.pumpWidget(StayCheckApp(state: s, initialRoute: 't-req'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('채팅으로 보호자에게 보내기'));
+    await tester.tap(find.text('채팅으로 보호자에게 보내기'));
+    await tester.pumpAndSettle();
+    expect(s.linkSent, isTrue);
+    expect(find.text('보호자 동의서'), findsOneWidget);
+    // 글도 보낼 수 있다
+    await tester.enterText(find.byType(TextField), '확인해 줘!');
+    await tester.tap(find.byIcon(Icons.arrow_upward));
+    await tester.pumpAndSettle();
+    expect(find.text('확인해 줘!'), findsOneWidget);
+    // 보호자 쪽으로 바꿔 링크 카드를 누르면 동의서가 열린다
+    await tester.tap(find.text('(시연) 보호자로 보기'));
+    await tester.pumpAndSettle();
+    expect(s.chatAsGuardian, isTrue);
+    await tester.tap(find.text('동의서 작성하기'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('숙박 동의를'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('필터 패널: 유형 여러 개·예산 구간·칩으로 지우기·초기화', (tester) async {
     tester.view.physicalSize = const Size(1170, 2532);
     tester.view.devicePixelRatio = 3;

@@ -27,6 +27,16 @@ class Inquiry {
   });
 }
 
+/// 학생 ↔ 보호자 채팅 한 줄. link면 동의서 링크 카드로 그린다.
+class ChatMsg {
+  final bool fromStudent;
+  final String text;
+  final bool link;
+  final DateTime at;
+  ChatMsg(this.fromStudent, this.text, {this.link = false, DateTime? at})
+    : at = at ?? DateTime.now();
+}
+
 /// 결제까지 끝난 예약
 class Reservation {
   int id;
@@ -170,6 +180,18 @@ class AppState extends ChangeNotifier {
   // ── 동의서 · 승인 · 결제 ──
   late bool linkMade;
   late String stName, stBirth, stLevel, gName, gRel, gPhone;
+
+  // ── 채팅 (학생 ↔ 보호자, 동의서 링크 보내기) ──
+  late List<ChatMsg> chat;
+
+  /// true면 채팅을 보호자 쪽에서 본다 (시연 영상용)
+  late bool chatAsGuardian;
+
+  /// 동의서 링크를 채팅으로 보냈는지
+  bool get linkSent => chat.any((m) => m.link);
+
+  void sendChat(String text, {bool link = false}) =>
+      update(() => chat.add(ChatMsg(!chatAsGuardian, text, link: link)));
   late List<bool> agree; // 보호자 동의 항목
   late String tel, guardBirth, guardHp, code, authMsg;
   late int authPhase; // 0 입력, 1 인증번호 발송, 2 완료
@@ -285,6 +307,18 @@ class AppState extends ChangeNotifier {
     baseMsg = '';
 
     linkMade = false;
+    // 시연: 보호자와 나눈 앞 대화
+    final t0 = DateTime.now().subtract(const Duration(minutes: 12));
+    chat = [
+      ChatMsg(false, '강릉 여행 숙소는 정했어?', at: t0),
+      ChatMsg(
+        true,
+        '응! 친구들이랑 묵을 곳 찾았어. 보호자 동의가 필요해서 링크 보낼게',
+        at: t0.add(const Duration(minutes: 1)),
+      ),
+      ChatMsg(false, '그래 보내 봐', at: t0.add(const Duration(minutes: 2))),
+    ];
+    chatAsGuardian = false;
     stName = '';
     stBirth = '';
     stLevel = '고등학생';

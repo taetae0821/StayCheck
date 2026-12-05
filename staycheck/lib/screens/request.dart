@@ -157,7 +157,22 @@ class _ConsentRequestScreenState extends State<ConsentRequestScreen> {
               ],
             ),
           ),
-          Btn('진행 상태 보기', onTap: () => go(context, 't-status')),
+          Btn(
+            s.linkSent ? '보호자 채팅 보기' : '채팅으로 보호자에게 보내기',
+            icon: Icons.chat_bubble_outline,
+            onTap: () {
+              if (!s.linkSent) {
+                s.chatAsGuardian = false;
+                s.sendChat(consentLink, link: true);
+              }
+              go(context, 'chat');
+            },
+          ),
+          Btn(
+            '진행 상태 보기',
+            secondary: true,
+            onTap: () => go(context, 't-status'),
+          ),
           Btn(
             '(시연) 보호자 화면 열기',
             secondary: true,
@@ -388,9 +403,14 @@ class _StatusScreenState extends State<StatusScreen> {
             ),
           ),
 
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          Wrap(
+            alignment: WrapAlignment.center,
             children: [
+              LinkBtn(
+                '보호자 채팅',
+                icon: Icons.forum_outlined,
+                onTap: () => go(context, 'chat'),
+              ),
               LinkBtn(
                 '내 문의 보기',
                 icon: Icons.chat_bubble_outline,
