@@ -193,6 +193,52 @@ void main() {
     expect(find.text('조건에 맞는 숙소가 없어요'), findsOneWidget);
   });
 
+  testWidgets('필터 패널: 유형 여러 개·예산 구간·칩으로 지우기·초기화', (tester) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final s = AppState()..searched = true;
+    final all = s.filtered.length;
+    await tester.pumpWidget(StayCheckApp(state: s, initialRoute: 'results'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('필터'));
+    await tester.pumpAndSettle();
+    expect(find.text('$all곳 보기'), findsOneWidget);
+    // 숙소 유형 구역을 펴고 호텔·펜션을 함께 고른다
+    await tester.tap(find.text('숙소 유형'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('호텔').last);
+    await tester.tap(find.text('펜션').last);
+    await tester.pumpAndSettle();
+    expect(s.kinds, {'호텔', '펜션'});
+    final both = s.filtered.length;
+    expect(s.filtered.every((x) => x.type == '호텔' || x.type == '펜션'), isTrue);
+    expect(find.text('$both곳 보기'), findsOneWidget);
+    // 예산 구간: 1인 1박 2만~3만원
+    s.update(() {
+      s.budLo = 20000;
+      s.budHi = 30000;
+    });
+    await tester.pumpAndSettle();
+    expect(
+      s.filtered.every((x) {
+        final per = x.price / s.ppl;
+        return per >= 20000 && per <= 30000;
+      }),
+      isTrue,
+    );
+    expect(s.filterCount, 3);
+    // 위쪽 칩의 × 로 펜션만 지운다
+    await tester.tap(find.bySemanticsLabel('펜션 필터 지우기'));
+    await tester.pumpAndSettle();
+    expect(s.kinds, {'호텔'});
+    await tester.tap(find.text('초기화'));
+    await tester.pumpAndSettle();
+    expect(s.filterCount, 0);
+    expect(s.filtered.length, all);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('숙소 상세에서 인원 초과 객실은 동의서 버튼이 비활성화된다', (tester) async {
     tester.view.physicalSize = const Size(1170, 2532);
     tester.view.devicePixelRatio = 3;

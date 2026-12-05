@@ -13,6 +13,9 @@ extension PalCtx on BuildContext {
 /// 화면 공통 틀: 상단 띠/제목/단계 + 스크롤 본문 + 하단 고정 영역.
 class AppPage extends StatelessWidget {
   final Widget? band, top, header, bottom;
+
+  /// 오른쪽에서 열리는 패널 (검색 결과의 필터)
+  final Widget? endDrawer;
   final List<Widget> children;
   final EdgeInsets padding;
 
@@ -24,6 +27,7 @@ class AppPage extends StatelessWidget {
     this.top,
     this.header,
     this.bottom,
+    this.endDrawer,
     required this.children,
     this.padding = const EdgeInsets.fromLTRB(20, 16, 20, 28),
     this.flat,
@@ -33,6 +37,7 @@ class AppPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.pal;
     return Scaffold(
+      endDrawer: endDrawer,
       body: DecoratedBox(
         decoration: flat != null
             ? BoxDecoration(color: flat)

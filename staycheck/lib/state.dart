@@ -147,12 +147,18 @@ class AppState extends ChangeNotifier {
   late String cur;
 
   // ── 검색 조건 ──
-  late String loc, kind, lv, esc, doc, bud;
+  late String lv, esc, doc;
+
+  /// 검색 필터: 지역(읍·면·동)·숙소 유형은 여러 개 고를 수 있다 (비어 있으면 전체).
+  late Set<String> locs, kinds;
+
+  /// 1인 1박 예산 구간 (원). budHi가 [budMax]면 상한 없음.
+  late int budLo, budHi;
+  static const budMax = 100000, budStep = 5000;
   late int shown; // 검색 결과에 보여 줄 개수
   late int ppl;
   late List<String> fac;
   late List<V> filter;
-  late bool filterOpen;
 
   // ── 문의 ──
   late List<Inquiry> inquiries;
@@ -229,17 +235,17 @@ class AppState extends ChangeNotifier {
     roomSel = {};
     cur = (stayByName(featuredName) ?? stays.first).id;
 
-    loc = '전체';
-    kind = '전체';
+    locs = {};
+    kinds = {};
     shown = 20;
     ppl = 3;
     lv = '고등학생';
     esc = '아니오';
     doc = '준비 가능';
-    bud = '';
+    budLo = 0;
+    budHi = budMax;
     fac = ['수영장'];
     filter = [...V.values];
-    filterOpen = false;
 
     final f = stayById(cur);
     inquiries = [
@@ -478,18 +484,33 @@ class AppState extends ChangeNotifier {
   List<Stay> get listed => stays;
 
   /// 검색 조건(판정·지역·유형·1인 예산)에 맞는 숙소.
-  List<Stay> get filtered {
-    final budget = int.tryParse(bud.replaceAll(RegExp(r'\D'), ''));
-    return listed
-        .where(
-          (s) =>
-              filter.contains(s.v) &&
-              (loc == '전체' || s.dong == loc) &&
-              (kind == '전체' || s.type == kind) &&
-              (budget == null || s.price / ppl <= budget),
-        )
-        .toList();
-  }
+  List<Stay> get filtered => listed.where((s) {
+    final per = s.price / ppl; // 1인 1박
+    return filter.contains(s.v) &&
+        (locs.isEmpty || locs.contains(s.dong)) &&
+        (kinds.isEmpty || kinds.contains(s.type)) &&
+        per >= budLo &&
+        (budHi >= budMax || per <= budHi);
+  }).toList();
+
+  /// 예산 구간을 정했는지 (기본값 0원 ~ 상한 없음이 아니면)
+  bool get budSet => budLo > 0 || budHi < budMax;
+
+  /// 켜져 있는 필터 개수 (필터 버튼 배지)
+  int get filterCount =>
+      locs.length +
+      kinds.length +
+      (budSet ? 1 : 0) +
+      (filter.length < V.values.length ? 1 : 0);
+
+  /// 필터를 처음 상태로 (지역·유형·예산·판정)
+  void resetFilters() => update(() {
+    locs = {};
+    kinds = {};
+    budLo = 0;
+    budHi = budMax;
+    filter = [...V.values];
+  });
 
   /// 숙소가 많은 읍·면·동 (검색 지역 칩)
   List<String> get dongs {

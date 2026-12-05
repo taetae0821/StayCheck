@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../data.dart';
 import '../nav.dart';
 import '../state.dart';
+import '../widgets/filter.dart';
 import '../widgets/kit.dart' show Label;
 import '../widgets/stay_row.dart';
 import 'home.dart' show stayTypes;
@@ -84,37 +84,15 @@ class SearchScreen extends StatelessWidget {
         _Group(
           '기본 조건',
           items: [
-            (
-              '지역',
-              ChoiceGroup(
-                options: s.dongs,
-                isOn: (v) => s.loc == v,
-                onTap: (v) => s.update(() => s.loc = v),
-              ),
-            ),
-            (
-              '숙소 유형',
-              ChoiceGroup(
-                options: stayTypes,
-                isOn: (v) => s.kind == v,
-                onTap: (v) => s.update(() => s.kind = v),
-              ),
-            ),
+            ('지역', _MultiChips(options: s.dongs, picked: s.locs)),
+            ('숙소 유형', _MultiChips(options: stayTypes, picked: s.kinds)),
           ],
         ),
         const SizedBox(height: 28),
         _Group(
           '추가 조건',
           items: [
-            (
-              '1인 예산 (원)',
-              TextIn(
-                value: s.bud,
-                keyboard: TextInputType.number,
-                hint: '제한 없음',
-                onChanged: (v) => s.bud = v,
-              ),
-            ),
+            ('1인 예산', const BudgetSlider()),
             (
               '희망 시설',
               ChoiceGroup(
@@ -167,60 +145,50 @@ class ResultsScreen extends StatelessWidget {
       );
     }
     final list = s.filtered;
+    final n = s.filterCount;
     return AppPage(
       top: TopBar('검색 결과 ${list.length}곳', back: 'search'),
       bottom: const RoleTabs('u', 'search'),
+      endDrawer: const FilterDrawer(),
       children: [
         Wrap(
           spacing: 6,
           runSpacing: 6,
           children: [
-            ChoiceChipX('${s.loc == '전체' ? '강릉시 전체' : s.loc} · ${s.ppl}명'),
-            if (s.kind != '전체') ChoiceChipX(s.kind),
+            ChoiceChipX(
+              '${s.locs.isEmpty ? '강릉시 전체' : s.locs.join(', ')} · ${s.ppl}명',
+            ),
+            for (final k in s.kinds) ChoiceChipX(k),
             ChoiceChipX(s.lv),
-            if (s.bud.isNotEmpty) ChoiceChipX('1인 ${s.bud}원 이하'),
+            if (s.budSet)
+              ChoiceChipX(
+                '1인 ${BudgetSlider.label(s.budLo)} ~ ${BudgetSlider.label(s.budHi)}',
+              ),
           ],
         ),
-        TwoBtns(
-          Btn('조건 수정', secondary: true, onTap: () => goBack(context, 'search')),
-          Btn(
-            '필터 ${s.filterOpen ? '닫기' : '열기'}',
-            secondary: true,
-            onTap: () => s.update(() => s.filterOpen = !s.filterOpen),
-          ),
-          rightFlex: 1,
-        ),
-        if (s.filterOpen)
-          CardBox(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('판정', style: TextStyle(fontWeight: FontWeight.w700)),
-                for (final v in V.values)
-                  CheckLine(
-                    v.label,
-                    value: s.filter.contains(v),
-                    onChanged: (on) => s.update(
-                      () => on ? s.filter.add(v) : s.filter.remove(v),
-                    ),
-                  ),
-              ],
+        // 필터 버튼은 오른쪽 패널을 연다 (Scaffold 아래에서 찾아야 해서 Builder)
+        Builder(
+          builder: (ctx) => TwoBtns(
+            Btn(
+              '조건 수정',
+              secondary: true,
+              onTap: () => goBack(context, 'search'),
             ),
+            Btn(
+              n == 0 ? '필터' : '필터 $n',
+              icon: Icons.tune,
+              secondary: true,
+              onTap: () => Scaffold.of(ctx).openEndDrawer(),
+            ),
+            rightFlex: 1,
           ),
+        ),
         if (list.isEmpty)
           EmptyState(
             '조건에 맞는 숙소가 없어요',
             msg: '지역·유형·예산이나 판정 필터를 넓혀 보세요.',
             topPad: 30,
-            action: Btn(
-              '필터 초기화',
-              onTap: () => s.update(() {
-                s.filter = [...V.values];
-                s.loc = '전체';
-                s.kind = '전체';
-                s.bud = '';
-              }),
-            ),
+            action: Btn('필터 초기화', onTap: s.resetFilters),
           )
         else ...[
           for (final x in list.take(s.shown)) StayRow(x),
@@ -308,6 +276,29 @@ class _FilterSection extends StatelessWidget {
         ),
         child,
       ],
+    );
+  }
+}
+
+/// 여러 개 고르는 칩 묶음: '전체'를 누르면 모두 지우고, 다른 칩은 켜고 끈다.
+class _MultiChips extends StatelessWidget {
+  final List<String> options;
+  final Set<String> picked;
+  const _MultiChips({required this.options, required this.picked});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.s;
+    return ChoiceGroup(
+      options: options,
+      isOn: (v) => v == '전체' ? picked.isEmpty : picked.contains(v),
+      onTap: (v) => s.update(() {
+        if (v == '전체') {
+          picked.clear();
+        } else if (!picked.remove(v)) {
+          picked.add(v);
+        }
+      }),
     );
   }
 }
