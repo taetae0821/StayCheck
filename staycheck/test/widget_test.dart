@@ -178,7 +178,7 @@ void main() {
     final s = AppState();
     await tester.pumpWidget(StayCheckApp(state: s));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('숙소 검색').last);
+    await tester.tap(find.bySemanticsLabel('강릉 숙소 검색'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('숙소 검색하기'));
     await tester.pumpAndSettle();

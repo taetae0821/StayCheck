@@ -15,8 +15,7 @@ class SearchScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.s;
     return AppPage(
-      top: const TopBar('숙소 검색'),
-      bottom: const RoleTabs('u', 'search'),
+      top: const TopBar('숙소 검색', back: 'home'),
       padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
       children: [
         Muted('StayCheck 등록 숙소 ${s.listed.length}곳', size: 13),
@@ -133,7 +132,7 @@ class ResultsScreen extends StatelessWidget {
     if (!s.searched) {
       return AppPage(
         top: const TopBar('검색 결과', back: 'search'),
-        bottom: const RoleTabs('u', 'search'),
+        bottom: const RoleTabs('u', 'home', calm: true),
         children: [
           EmptyState(
             '아직 검색하지 않았어요',
@@ -148,7 +147,7 @@ class ResultsScreen extends StatelessWidget {
     final n = s.filterCount;
     return AppPage(
       top: TopBar('검색 결과 ${list.length}곳', back: 'search'),
-      bottom: const RoleTabs('u', 'search'),
+      bottom: const RoleTabs('u', 'home', calm: true),
       endDrawer: const FilterDrawer(),
       children: [
         Wrap(

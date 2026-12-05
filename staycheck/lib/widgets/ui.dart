@@ -907,7 +907,6 @@ class RoleTabs extends StatelessWidget {
   static const _tabs = {
     'u': [
       ('home', '홈', Icons.home_outlined),
-      ('search', '숙소 검색', Icons.search),
       ('login', '내 정보', Icons.person_outline),
     ],
     'o': [

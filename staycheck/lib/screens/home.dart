@@ -300,6 +300,8 @@ class _SearchBar extends StatelessWidget {
                     style: TextStyle(color: p.mu, fontSize: 15),
                   ),
                 ),
+                // 누르면 조건·필터를 고르는 검색 화면이 열린다
+                Icon(Icons.tune, size: 20, color: p.tx),
                 const SizedBox(width: 18),
               ],
             ),
